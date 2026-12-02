@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { ServicesRepository } from './services.repository.js';
 import type { CreateServiceDto } from './dto/create-service.dto.js';
+import { UpdateMonitoringDto } from './dto/update-monitoring.dto.js';
 
 @Injectable()
 export class ServicesService {
@@ -24,6 +25,25 @@ export class ServicesService {
 
     if (!service) {
       throw new NotFoundException('Project not found');
+    }
+
+    return service;
+  }
+
+  // Translate missing services into predictable application errors.
+  async updateMonitoring(
+    projectId: string,
+    serviceId: string,
+    dto: UpdateMonitoringDto,
+  ) {
+    const service = await this.repository.updateMonitoring(
+      projectId,
+      serviceId,
+      dto,
+    );
+
+    if (!service) {
+      throw new NotFoundException('Service not found');
     }
 
     return service;

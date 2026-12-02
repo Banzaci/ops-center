@@ -1,17 +1,33 @@
-model Service {
-  // Use UUIDs for consistent identification across the system.
-  id        String   @id @default(uuid()) @db.Uuid
-  name      String   @db.VarChar(150)
+// Classify services to support different monitoring strategies.
+enum ServiceType {
+  HTTP
+  DATABASE
+  SERVER
+  OTHER
+}
 
-  // Require every service to belong to an existing project.
-  projectId String   @db.Uuid
-  project   Project  @relation(fields: [projectId], references: [id], onDelete: Restrict)
+model Service {
+  id        String      @id @default(uuid()) @db.Uuid
+  name      String      @db.VarChar(150)
+  type      ServiceType @default(OTHER)
+
+  projectId String      @db.Uuid
+  project   Project     @relation(fields: [projectId], references: [id], onDelete: Restrict)
+
+  // Allow services to exist before monitoring is configured.
+  healthCheckUrl     String?
+
+  // Define monitoring frequency and limit execution time.
+  intervalSeconds    Int     @default(60)
+  timeoutMs          Int     @default(5000)
+  expectedStatusCode Int     @default(200)
+
+  // Prevent monitoring from starting before configuration is validated.
+  monitoringEnabled  Boolean @default(false)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  // Improve queries that retrieve services by project.
   @@index([projectId])
-
   @@map("services")
 }

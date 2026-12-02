@@ -86,3 +86,69 @@ it('should reject an empty service name', async () => {
     .send({ name: '' })
     .expect(400);
 });
+
+
+// Verify persistence, validation and project isolation through HTTP.
+it('should configure HTTP monitoring', async () => {
+  const project = await prisma.project.create({
+    data: { name: `E2E-${randomUUID()}` },
+  });
+
+  try {
+    const service = await prisma.service.create({
+      data: {
+        name: 'Backend API',
+        projectId: project.id,
+      },
+    });
+
+    const endpoint =
+      `/v1/projects/${project.id}/services/${service.id}/monitoring`;
+
+    const config = {
+      healthCheckUrl: 'https://example.com/health',
+      intervalSeconds: 60,
+      timeoutMs: 5000,
+      expectedStatusCode: 200,
+      monitoringEnabled: true,
+    };
+
+    await request(app.getHttpServer())
+      .put(endpoint)
+      .send(config)
+      .expect(200);
+
+    // Verify that the configuration was actually persisted.
+    const updated = await prisma.service.findUnique({
+      where: { id: service.id },
+    });
+
+    expect(updated).toMatchObject({
+      ...config,
+      type: 'HTTP',
+    });
+
+    // Reject invalid monitoring intervals.
+    await request(app.getHttpServer())
+      .put(endpoint)
+      .send({ ...config, intervalSeconds: 0 })
+      .expect(400);
+
+    // Prevent updates through an unrelated project.
+    await request(app.getHttpServer())
+      .put(
+        `/v1/projects/${randomUUID()}/services/${service.id}/monitoring`,
+      )
+      .send(config)
+      .expect(404);
+  } finally {
+    // Respect foreign key constraints during fixture cleanup.
+    await prisma.service.deleteMany({
+      where: { projectId: project.id },
+    });
+
+    await prisma.project.delete({
+      where: { id: project.id },
+    });
+  }
+});

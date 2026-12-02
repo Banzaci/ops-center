@@ -10,6 +10,7 @@ describe('ServicesService', () => {
   const repositoryMock = {
     findByProjectId: vi.fn(),
     create: vi.fn(),
+    updateMonitoring: vi.fn()
   };
 
   // Isolate business logic from database operations.
@@ -67,6 +68,21 @@ describe('ServicesService', () => {
 
     await expect(
       service.create('project-id', { name: 'API' }),
+    ).rejects.toThrow(NotFoundException);
+  });
+
+  // Prevent updates when the service does not belong to the project.
+  it('should reject a missing service', async () => {
+    repositoryMock.updateMonitoring.mockResolvedValue(null);
+
+    await expect(
+      service.updateMonitoring('project-id', 'service-id', {
+        healthCheckUrl: 'https://example.com/health',
+        intervalSeconds: 60,
+        timeoutMs: 5000,
+        expectedStatusCode: 200,
+        monitoringEnabled: true,
+      }),
     ).rejects.toThrow(NotFoundException);
   });
 });

@@ -5,12 +5,17 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Put,
 } from '@nestjs/common';
 import { ServicesService } from './services.service.js';
 import {
   type CreateServiceDto,
   createServiceSchema,
 } from './dto/create-service.dto.js';
+import {
+  type UpdateMonitoringDto,
+  updateMonitoringSchema,
+} from './dto/update-monitoring.dto.js';
 
 @Controller('projects/:projectId/services')
 export class ServicesController {
@@ -30,5 +35,19 @@ export class ServicesController {
     @Body({ schema: createServiceSchema }) dto: CreateServiceDto,
   ) {
     return this.servicesService.create(projectId, dto);
+  }
+  // Validate monitoring settings before delegating configuration changes.
+  @Put(':serviceId/monitoring')
+  updateMonitoring(
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Param('serviceId', ParseUUIDPipe) serviceId: string,
+    @Body({ schema: updateMonitoringSchema })
+    dto: UpdateMonitoringDto,
+  ) {
+    return this.servicesService.updateMonitoring(
+      projectId,
+      serviceId,
+      dto,
+    );
   }
 }
