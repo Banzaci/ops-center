@@ -8,5 +8,8 @@ model Project {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  // Allow Prisma to navigate from a project to its services.
+  services Service[]
+
   @@map("projects")
 }

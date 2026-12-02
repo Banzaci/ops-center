@@ -1,0 +1,34 @@
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Post,
+} from '@nestjs/common';
+import { ServicesService } from './services.service.js';
+import {
+  type CreateServiceDto,
+  createServiceSchema,
+} from './dto/create-service.dto.js';
+
+@Controller('projects/:projectId/services')
+export class ServicesController {
+  // Keep HTTP handling independent of business logic.
+  constructor(private readonly servicesService: ServicesService) {}
+
+  // Retrieve services belonging to a validated project identifier.
+  @Get()
+  findAll(@Param('projectId', ParseUUIDPipe) projectId: string) {
+    return this.servicesService.findAll(projectId);
+  }
+
+  // Validate the request before registering a service.
+  @Post()
+  create(
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Body({ schema: createServiceSchema }) dto: CreateServiceDto,
+  ) {
+    return this.servicesService.create(projectId, dto);
+  }
+}

@@ -1,11 +1,16 @@
-import { INestApplication, VersioningType } from '@nestjs/common';
+import {
+  type INestApplication,
+  VersioningType,
+  StandardSchemaValidationPipe,
+} from '@nestjs/common';
 
-// Share application configuration between production and E2E tests.
+// Keep application configuration consistent across runtime and E2E tests.
 export function configureApp(app: INestApplication): void {
   app.enableVersioning({
-    // Expose API versions through predictable URL paths.
     type: VersioningType.URI,
-    // Assign version 1 to routes without an explicit version.
     defaultVersion: '1',
   });
+
+  // Reject invalid requests before they reach controllers.
+  app.useGlobalPipes(new StandardSchemaValidationPipe());
 }

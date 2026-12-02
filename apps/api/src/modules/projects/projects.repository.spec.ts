@@ -9,6 +9,7 @@ describe('ProjectsRepository', () => {
   const prismaMock = {
     project: {
       findMany: vi.fn(),
+      create: vi.fn(),
     },
   };
 
@@ -49,5 +50,18 @@ describe('ProjectsRepository', () => {
     prismaMock.project.findMany.mockResolvedValue([]);
 
     expect(await repository.findAll()).toEqual([]);
+  });
+
+  // Verify that project data is passed correctly to Prisma.
+  it('should create a project', async () => {
+    const project = { id: '1', name: 'Roominary' };
+
+    prismaMock.project.create.mockResolvedValue(project);
+
+    expect(await repository.create('Roominary')).toEqual(project);
+
+    expect(prismaMock.project.create).toHaveBeenCalledWith({
+      data: { name: 'Roominary' },
+    });
   });
 });
