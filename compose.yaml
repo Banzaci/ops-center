@@ -1,0 +1,33 @@
+name: ops-center
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: ops-center-postgres
+
+    # Restart the database after unexpected shutdowns.
+    restart: unless-stopped
+
+    # Keep database credentials outside source code.
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?Required}
+      POSTGRES_USER: ${POSTGRES_USER:?Required}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Required}
+
+    # Restrict database access to the local machine.
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:?Required}:5432"
+
+    # Preserve database data across container restarts.
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+    # Verify that PostgreSQL is ready to accept connections.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_data:
