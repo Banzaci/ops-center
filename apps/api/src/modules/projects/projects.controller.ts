@@ -11,6 +11,7 @@ import {
   Post,
 } from '@nestjs/common';
 import { ProjectsService } from './projects.service.js';
+import { Roles } from '../auth/decorators/roles.decorator.js';
 import {
   createProjectSchema,
   type CreateProjectDto,
@@ -20,6 +21,7 @@ import {
   type UpdateProjectDto,
 } from './dto/update-project.dto.js';
 
+@Roles('ADMIN', 'OWNER')
 @Controller('projects')
 export class ProjectsController {
   // Separate HTTP handling from business logic.

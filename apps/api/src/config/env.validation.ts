@@ -4,6 +4,8 @@ const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']),
   DATABASE_URL: z.string().url().regex(/^postgres(ql)?:\/\//),
   PORT: z.coerce.number().int().min(1).max(65535),
+  // Require a strong signing secret to protect access tokens.
+  JWT_SECRET: z.string().regex(/^[a-f0-9]{64}$/i),
 });
 
 // Derive the TypeScript type to avoid duplicating the schema.

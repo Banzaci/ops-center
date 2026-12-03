@@ -6,6 +6,7 @@ const validConfig = {
   NODE_ENV: 'development',
   PORT: '3000',
   DATABASE_URL: 'postgresql://test:test@localhost:5436/test',
+  JWT_SECRET: '91bc7526d39ff7642f7b58f0cbd9cb9ce4929f1fbebd57d661a7f0adbb11ebd3',
 };
 
 describe('validateEnv', () => {

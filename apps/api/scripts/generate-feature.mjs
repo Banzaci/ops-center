@@ -1,7 +1,20 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { parseArgs } from 'node:util';
 
-const [name, singular] = process.argv.slice(2);
+// Support optional features without relying on argument order.
+const { values, positionals } = parseArgs({
+  options: {
+    repository: {
+      type: 'boolean',
+      default: false,
+    },
+  },
+  allowPositionals: true,
+});
+
+const [name, singular] = positionals;
+
 const namePattern = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 
 // Reject invalid names to preserve consistent file naming.
@@ -136,5 +149,38 @@ describe('${feature}Controller', () => {
 });
 `);
 }
+// Generate database infrastructure only when explicitly requested.
+if (values.repository) {
+  const feature = pascalCase(name);
 
+  write(`${name}.repository.ts`, `
+import { Injectable } from '@nestjs/common';
+import { PrismaService } from '../../infrastructure/database/prisma.service.js';
+
+@Injectable()
+export class ${feature}Repository {
+  // Reuse the shared database client to avoid additional connection pools.
+  constructor(private readonly prisma: PrismaService) {}
+}
+`);
+
+  write(`${name}.module.ts`, `
+import { Module } from '@nestjs/common';
+import { PrismaModule } from '../../infrastructure/database/prisma.module.js';
+import { ${feature}Controller } from './${name}.controller.js';
+import { ${feature}Service } from './${name}.service.js';
+import { ${feature}Repository } from './${name}.repository.js';
+
+@Module({
+  // Declare the database dependency explicitly.
+  imports: [PrismaModule],
+
+  controllers: [${feature}Controller],
+
+  // Register feature-specific dependencies.
+  providers: [${feature}Service, ${feature}Repository],
+})
+export class ${feature}Module {}
+`);
+}
 console.log(`Feature "${name}" generated successfully.`);

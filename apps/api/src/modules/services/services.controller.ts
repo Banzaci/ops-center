@@ -16,7 +16,9 @@ import {
   type UpdateMonitoringDto,
   updateMonitoringSchema,
 } from './dto/update-monitoring.dto.js';
+import { Roles } from '../auth/decorators/roles.decorator.js';
 
+@Roles('ADMIN', 'OWNER')
 @Controller('projects/:projectId/services')
 export class ServicesController {
   // Keep HTTP handling independent of business logic.

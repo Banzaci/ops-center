@@ -6,10 +6,13 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/config/app.config.js';
 import { PrismaService } from '../src/infrastructure/database/prisma.service.js';
+import { createAuthenticatedTestUser } from './helpers/auth.helper.js';
 
 describe('Projects E2E', () => {
   let app: INestApplication;
   let prisma: PrismaService;
+  let token: string;
+  let userId: string;
 
   // Prevent tests from modifying the development database.
   beforeAll(async () => {
@@ -32,11 +35,20 @@ describe('Projects E2E', () => {
     await app.init();
 
     prisma = app.get(PrismaService);
+    ({ token, userId } = await createAuthenticatedTestUser(app, prisma));
   });
 
-  // Release application and database resources after testing.
+  // Remove the test identity before releasing database connections.
   afterAll(async () => {
-    await app?.close();
+    try {
+      if (userId) {
+        await prisma.user.deleteMany({
+          where: { id: userId },
+        });
+      }
+    } finally {
+      await app?.close();
+    }
   });
 
   // Protect projects with dependent services from accidental deletion.
@@ -55,6 +67,7 @@ describe('Projects E2E', () => {
 
       await request(app.getHttpServer())
         .delete(`/v1/projects/${project.id}`)
+        .set('Authorization', `Bearer ${token}`)
         .expect(409);
 
       expect(
@@ -81,6 +94,7 @@ describe('Projects E2E', () => {
     try {
       const response = await request(app.getHttpServer())
         .get('/v1/projects')
+        .set('Authorization', `Bearer ${token}`)
         .expect(200);
 
       expect(response.body).toEqual(
@@ -107,6 +121,7 @@ describe('Projects E2E', () => {
       const response = await request(app.getHttpServer())
         .post('/v1/projects')
         .send({ name })
+        .set('Authorization', `Bearer ${token}`)
         .expect(201);
 
       const project = await prisma.project.findUnique({
@@ -134,6 +149,7 @@ describe('Projects E2E', () => {
     await request(app.getHttpServer())
       .post('/v1/projects')
       .send(payload)
+      .set('Authorization', `Bearer ${token}`)
       .expect(400);
   });
   // Verify retrieval, modification and deletion against PostgreSQL.
@@ -145,21 +161,25 @@ describe('Projects E2E', () => {
     try {
       await request(app.getHttpServer())
         .get(`/v1/projects/${project.id}`)
+        .set('Authorization', `Bearer ${token}`)
         .expect(200);
 
       const response = await request(app.getHttpServer())
         .patch(`/v1/projects/${project.id}`)
         .send({ name: 'Updated Project' })
+        .set('Authorization', `Bearer ${token}`)
         .expect(200);
 
       expect(response.body.name).toBe('Updated Project');
 
       await request(app.getHttpServer())
         .delete(`/v1/projects/${project.id}`)
+        .set('Authorization', `Bearer ${token}`)
         .expect(204);
 
       await request(app.getHttpServer())
         .get(`/v1/projects/${project.id}`)
+        .set('Authorization', `Bearer ${token}`)
         .expect(404);
     } finally {
       // Remove remaining fixture data even if the test fails.
@@ -173,6 +193,7 @@ describe('Projects E2E', () => {
   it('should reject an invalid UUID', async () => {
     await request(app.getHttpServer())
       .get('/v1/projects/invalid-id')
+      .set('Authorization', `Bearer ${token}`)
       .expect(400);
   });
 
@@ -181,6 +202,7 @@ describe('Projects E2E', () => {
     await request(app.getHttpServer())
       .patch(`/v1/projects/${randomUUID()}`)
       .send({ name: 'Updated' })
+      .set('Authorization', `Bearer ${token}`)
       .expect(404);
   });
 
@@ -188,6 +210,7 @@ describe('Projects E2E', () => {
   it('should reject deleting a missing project', async () => {
     await request(app.getHttpServer())
       .delete(`/v1/projects/${randomUUID()}`)
+      .set('Authorization', `Bearer ${token}`)
       .expect(404);
   });
 });
