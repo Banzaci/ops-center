@@ -13,3 +13,8 @@ export const loginSchema = z.strictObject({
   ),
   password: z.string().min(15).max(128),
 });
+
+export const currentUserSchema = z.object({
+  id: z.uuid(),
+  role: z.enum(["ADMIN", "OWNER", "WORKER"]),
+});

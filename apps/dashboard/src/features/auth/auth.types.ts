@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import type { loginSchema, registerSchema } from "@/features/auth/auth.schemas";
+import type { currentUserSchema, loginSchema, registerSchema } from "@/features/auth/auth.schemas";
 
 export type RegisterInput = z.infer<typeof registerSchema>;
 
@@ -20,3 +20,5 @@ export type LoginResponse = {
 export type LogoutResponse = {
   authenticated: false;
 };
+
+export type CurrentUser = z.infer<typeof currentUserSchema>;

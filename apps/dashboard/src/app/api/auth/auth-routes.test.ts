@@ -6,7 +6,9 @@ import {
   it,
   vi,
 } from "vitest";
-
+import { NextRequest } from "next/server";
+import { GET as me } from "./me/route";
+import { SESSION_COOKIE } from "@/lib/server/session";
 import { POST as login } from "./login/route";
 import { POST as register } from "./register/route";
 import { POST as logout } from "./logout/route";
@@ -102,5 +104,66 @@ describe("Authentication BFF", () => {
     const response = await logout(createRequest());
 
     expect(response.headers.get("set-cookie")).toContain("Max-Age=0");
+  });
+
+  // Reject requests without a session.
+  it("should reject missing session cookies", async () => {
+    const request = new NextRequest(
+      "http://localhost:3000/api/auth/me",
+    );
+
+    expect((await me(request)).status).toBe(401);
+  });
+
+  // Forward the session token to NestJS.
+  it("should retrieve the authenticated user", async () => {
+    const user = {
+      id: "550e8400-e29b-41d4-a716-446655440000",
+      role: "OWNER",
+    };
+
+    const fetchMock = vi.fn().mockResolvedValue(
+      Response.json(user),
+    );
+
+    vi.stubGlobal("fetch", fetchMock);
+
+    const request = new NextRequest(
+      "http://localhost:3000/api/auth/me",
+    );
+
+    request.cookies.set(SESSION_COOKIE, "test-token");
+
+    const response = await me(request);
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual(user);
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      "http://localhost:3001/v1/auth/me",
+      expect.objectContaining({
+        headers: expect.objectContaining({
+          Authorization: "Bearer test-token",
+        }),
+      }),
+    );
+  });
+
+  // Reject expired or invalid sessions.
+  it("should reject invalid sessions", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        Response.json({}, { status: 401 }),
+      ),
+    );
+
+    const request = new NextRequest(
+      "http://localhost:3000/api/auth/me",
+    );
+
+    request.cookies.set(SESSION_COOKIE, "invalid-token");
+
+    expect((await me(request)).status).toBe(401);
   });
 });

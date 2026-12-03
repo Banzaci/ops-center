@@ -1,20 +1,59 @@
-import type { ReactNode } from "react";
-import { LogoutButton } from "@/features/auth/components/logout-button";
+import { Suspense, type ReactNode } from "react";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import {
+  SidebarProvider,
+  SidebarInset,
+} from "@/components/ui/sidebar";
 
-// Provide a shared layout for authenticated pages.
+import { DashboardSidebar } from "@/app/(protected)/_components/dashboard-sidebar";
+import { DashboardHeader } from "@/app/(protected)/_components/dashboard-header";
+import { fetchCurrentUser } from "@/lib/server/backend";
+import { SESSION_COOKIE } from "@/lib/server/session";
+
+// Verify the session before rendering protected content.
+async function ProtectedContent({
+  children,
+}: {
+  children: ReactNode;
+}) {
+  const cookieStore = await cookies();
+  const token = cookieStore.get(SESSION_COOKIE)?.value;
+
+  const response = await fetchCurrentUser(token);
+
+  if (response.status === 401) {
+    redirect("/login");
+  }
+
+  if (!response.ok) {
+    throw new Error("Unable to verify session");
+  }
+
+  return (
+    <SidebarProvider>
+      <DashboardSidebar />
+
+      <SidebarInset>
+        <DashboardHeader />
+
+        <div className="flex-1 p-6">
+          {children}
+        </div>
+      </SidebarInset>
+    </SidebarProvider>
+  );
+}
+
+// Provide a loading boundary for session verification.
 export default function ProtectedLayout({
   children,
 }: {
   children: ReactNode;
 }) {
   return (
-    <div className="min-h-screen bg-background">
-      <header className="flex items-center justify-between border-b p-4">
-        <h1 className="font-semibold">Ops Center</h1>
-        <LogoutButton />
-      </header>
-
-      <main className="p-6">{children}</main>
-    </div>
+    <Suspense fallback={<div>Loading...</div>}>
+      <ProtectedContent>{children}</ProtectedContent>
+    </Suspense>
   );
 }

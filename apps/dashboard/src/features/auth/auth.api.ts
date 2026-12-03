@@ -1,5 +1,6 @@
 import { api } from "@/lib/api";
 import type {
+  CurrentUser,
   LoginInput,
   LoginResponse,
   LogoutResponse,
@@ -20,4 +21,9 @@ export function loginAccount(data: LoginInput) {
 // Terminate the current browser session.
 export function logoutAccount() {
   return api.post<LogoutResponse>("/auth/logout", {});
+}
+
+// Retrieve the currently authenticated user.
+export function getCurrentUser(signal?: AbortSignal) {
+  return api.get<CurrentUser>("/auth/me", signal);
 }
