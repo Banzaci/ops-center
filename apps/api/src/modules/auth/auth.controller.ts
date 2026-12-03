@@ -4,6 +4,8 @@ import {
   HttpCode,
   HttpStatus,
   Post,
+  Get,
+  Req,
 } from '@nestjs/common';
 import { AuthService } from './auth.service.js';
 import { Public } from './decorators/public.decorator.js';
@@ -17,6 +19,8 @@ import {
   type LoginDto,
   loginSchema,
 } from './dto/login.dto.js';
+import { UserRole } from '../../infrastructure/database/generated/prisma/browser.js';
+import { Roles } from './decorators/roles.decorator.js';
 
 @Controller('auth')
 export class AuthController {
@@ -36,5 +40,14 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   login(@Body({ schema: loginSchema }) dto: LoginDto) {
     return this.authService.login(dto);
+  }
+
+  // Return the authenticated user's current identity.
+  @Roles('ADMIN', 'OWNER', 'WORKER')
+  @Get('me')
+  me(@Req() request: {
+    user: { id: string; role: UserRole };
+  }) {
+    return request.user;
   }
 }

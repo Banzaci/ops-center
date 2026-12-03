@@ -4,10 +4,10 @@ import { JwtService } from '@nestjs/jwt';
 import { randomUUID } from 'node:crypto';
 import { beforeAll, afterAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
-import { createAuthenticatedTestUser } from './helpers/auth.helper.js';
-import { AppModule } from '../src/app.module.js';
-import { configureApp } from '../src/config/app.config.js';
-import { PrismaService } from '../src/infrastructure/database/prisma.service.js';
+import { createAuthenticatedTestUser } from '../helpers/auth.helper.js';
+import { AppModule } from '../../src/app.module.js';
+import { configureApp } from '../../src/config/app.config.js';
+import { PrismaService } from '../../src/infrastructure/database/prisma.service.js';
 
 describe('Auth E2E', () => {
   let app: INestApplication;
@@ -193,5 +193,39 @@ describe('Auth E2E', () => {
         where: { id: user.userId },
       });
     }
+  });
+
+  // Verify session access for every supported role.
+  it.each(['ADMIN', 'OWNER', 'WORKER'] as const)(
+    'should return the current %s identity',
+    async (role) => {
+      const user = await createAuthenticatedTestUser(
+        app,
+        prisma,
+        role,
+      );
+
+      try {
+        await request(app.getHttpServer())
+          .get('/v1/auth/me')
+          .set('Authorization', `Bearer ${user.token}`)
+          .expect(200)
+          .expect({
+            id: user.userId,
+            role,
+          });
+      } finally {
+        await prisma.user.delete({
+          where: { id: user.userId },
+        });
+      }
+    },
+  );
+
+  // Reject requests without an authenticated session.
+  it('should reject anonymous session requests', async () => {
+    await request(app.getHttpServer())
+      .get('/v1/auth/me')
+      .expect(401);
   });
 });

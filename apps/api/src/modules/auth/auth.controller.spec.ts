@@ -51,4 +51,14 @@ describe('AuthController', () => {
 
     expect(serviceMock.login).toHaveBeenCalledWith(dto);
   });
+
+  // Return the identity provided by the authentication guard.
+  it('should return the authenticated user', () => {
+    const user = {
+      id: 'user-id',
+      role: 'OWNER',
+    } as const;
+
+    expect(controller.me({ user })).toEqual(user);
+  });
 });
