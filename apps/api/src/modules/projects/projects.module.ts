@@ -4,13 +4,23 @@ import { ProjectsService } from './projects.service.js';
 import { ProjectsRepository } from './projects.repository.js';
 import { PrismaModule } from '../../infrastructure/database/prisma.module.js';
 
+import { MembershipsController } from './memberships/memberships.controller.js';
+import { MembershipsService } from './memberships/memberships.service.js';
+import { MembershipsRepository } from './memberships/dto/memberships.repository.js';
+
 @Module({
-  // Explicitly declare the database dependency.
   imports: [PrismaModule],
 
-  controllers: [ProjectsController],
+  controllers: [
+    ProjectsController,
+    MembershipsController,
+  ],
 
-  // Make project operations available through dependency injection.
-  providers: [ProjectsService, ProjectsRepository],
+  providers: [
+    ProjectsService,
+    ProjectsRepository,
+    MembershipsService,
+    MembershipsRepository,
+  ],
 })
 export class ProjectsModule {}

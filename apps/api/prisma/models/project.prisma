@@ -10,6 +10,10 @@ model Project {
 
   // Allow Prisma to navigate from a project to its services.
   services Service[]
+  ownerId     String?             @db.Uuid
+  owner       User?               @relation("ProjectOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  memberships ProjectMembership[]
 
+  @@index([ownerId])
   @@map("projects")
 }

@@ -10,54 +10,74 @@ import {
   Patch,
   Post,
 } from '@nestjs/common';
+
 import { ProjectsService } from './projects.service.js';
 import { Roles } from '../auth/decorators/roles.decorator.js';
+import {
+  CurrentUser,
+  type AuthenticatedUser,
+} from '../auth/decorators/current-user.decorator.js';
+import { UserRole } from '../../infrastructure/database/generated/prisma/enums.js';
+
 import {
   createProjectSchema,
   type CreateProjectDto,
 } from './dto/create-project.dto.js';
+
 import {
   updateProjectSchema,
   type UpdateProjectDto,
 } from './dto/update-project.dto.js';
 
-@Roles('ADMIN', 'OWNER')
+@Roles(UserRole.ADMIN, UserRole.OWNER)
 @Controller('projects')
 export class ProjectsController {
   // Separate HTTP handling from business logic.
   constructor(private readonly projectsService: ProjectsService) {}
 
-  // Expose the registered projects.
+  // Return accessible projects.
+  @Roles(UserRole.ADMIN, UserRole.OWNER, UserRole.WORKER)
   @Get()
-  findAll() {
-    return this.projectsService.findAll();
+  findAll(@CurrentUser() user: AuthenticatedUser) {
+    return this.projectsService.findAll(user);
   }
 
-  // Reject malformed identifiers before accessing the database.
+  // Return an accessible project.
+  @Roles(UserRole.ADMIN, UserRole.OWNER, UserRole.WORKER)
   @Get(':id')
-  findById(@Param('id', ParseUUIDPipe) id: string) {
-    return this.projectsService.findById(id);
+  findById(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.projectsService.findById(user, id);
   }
 
-  // Validate incoming project registration data.
+  // Register a project for the authenticated user.
   @Post()
-  create(@Body({ schema: createProjectSchema }) dto: CreateProjectDto) {
-    return this.projectsService.create(dto);
+  create(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body({ schema: createProjectSchema }) dto: CreateProjectDto,
+  ) {
+    return this.projectsService.create(user, dto);
   }
 
-  // Allow validated modifications to an existing project.
+  // Modify an accessible project.
   @Patch(':id')
   update(
+    @CurrentUser() user: AuthenticatedUser,
     @Param('id', ParseUUIDPipe) id: string,
     @Body({ schema: updateProjectSchema }) dto: UpdateProjectDto,
   ) {
-    return this.projectsService.update(id, dto);
+    return this.projectsService.update(user, id, dto);
   }
 
-  // Return an empty response after successful deletion.
+  // Remove an accessible project.
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  remove(@Param('id', ParseUUIDPipe) id: string) {
-    return this.projectsService.remove(id);
+  remove(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.projectsService.remove(user, id);
   }
 }

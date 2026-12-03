@@ -1,17 +1,30 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../infrastructure/database/prisma.service.js';
 import { Prisma } from '../../infrastructure/database/generated/prisma/client.js';
-import { UpdateMonitoringDto } from './dto/update-monitoring.dto.js';
+import { ServiceType } from '../../infrastructure/database/generated/prisma/enums.js';
+import type { UpdateMonitoringDto } from './dto/update-monitoring.dto.js';
+import type { AuthenticatedUser } from '../auth/decorators/current-user.decorator.js';
+
+import {
+  projectReadScope,
+  projectWriteScope,
+} from '../projects/policies/project-access.policy.js';
 
 @Injectable()
 export class ServicesRepository {
   // Reuse the shared database connection pool.
   constructor(private readonly prisma: PrismaService) {}
 
-  // Distinguish missing projects from projects without services.
-  async findByProjectId(projectId: string) {
+  // Retrieve services within the user's project access scope.
+  async findByProjectId(
+    user: AuthenticatedUser,
+    projectId: string,
+  ) {
     const project = await this.prisma.project.findUnique({
-      where: { id: projectId },
+      where: {
+        id: projectId,
+        AND: projectReadScope(user),
+      },
       select: {
         services: {
           orderBy: { name: 'asc' },
@@ -22,16 +35,28 @@ export class ServicesRepository {
     return project?.services ?? null;
   }
 
-  // Rely on the foreign key to enforce a valid project relationship.
-  async create(projectId: string, name: string) {
+  // Register a service only within a writable project.
+  async create(
+    user: AuthenticatedUser,
+    projectId: string,
+    name: string,
+  ) {
     try {
       return await this.prisma.service.create({
-        data: { projectId, name },
+        data: {
+          name,
+          project: {
+            connect: {
+              id: projectId,
+              AND: projectWriteScope(user),
+            },
+          },
+        },
       });
     } catch (error) {
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2003'
+        ['P2003', 'P2018', 'P2025'].includes(error.code)
       ) {
         return null;
       }
@@ -40,8 +65,9 @@ export class ServicesRepository {
     }
   }
 
-  // Scope the update to its parent project to preserve resource isolation.
+  // Restrict monitoring updates to writable projects.
   async updateMonitoring(
+    user: AuthenticatedUser,
     projectId: string,
     serviceId: string,
     dto: UpdateMonitoringDto,
@@ -51,10 +77,13 @@ export class ServicesRepository {
         where: {
           id: serviceId,
           projectId,
+          project: {
+            is: projectWriteScope(user),
+          },
         },
         data: {
           ...dto,
-          type: 'HTTP',
+          type: ServiceType.HTTP,
         },
       });
     } catch (error) {

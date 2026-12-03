@@ -95,6 +95,7 @@ export function LoginForm() {
         type="email"
         autoComplete="email"
         error={errors.email?.[0]}
+        defaultValue="test@test.com"
         required
       />
 
@@ -105,6 +106,7 @@ export function LoginForm() {
         type="password"
         autoComplete="current-password"
         error={errors.password?.[0]}
+        defaultValue="Test1234"
         required
       />
 
@@ -122,9 +124,12 @@ export function LoginForm() {
         {login.isPending ? "Signing in..." : "Sign in"}
       </Button>
 
-      <p className="text-center text-sm">
+      <p className="text-center text-sm text-muted-foreground">
         Don&apos;t have an account?{" "}
-        <Link href="/register" className="underline">
+        <Link
+          href="/register"
+          className="font-medium text-primary hover:underline"
+        >
           Register
         </Link>
       </p>

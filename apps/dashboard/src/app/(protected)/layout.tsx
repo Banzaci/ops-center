@@ -37,7 +37,7 @@ async function ProtectedContent({
       <SidebarInset>
         <DashboardHeader />
 
-        <div className="flex-1 p-6">
+        <div className="min-w-0 flex-1 bg-background p-4 md:p-6 lg:p-8">
           {children}
         </div>
       </SidebarInset>

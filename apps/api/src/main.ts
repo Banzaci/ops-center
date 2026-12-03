@@ -1,11 +1,13 @@
 import { NestFactory } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
-import { AppModule } from './app.module.js';
+import { AppModule, ObserveInstrument } from './app.module.js';
 import { EnvironmentVariables } from './config/env.validation.js';
 import { configureApp } from './config/app.config.js';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, {
+    instrument: ObserveInstrument,
+  });
   configureApp(app);
   // Provide type-safe access to validated configuration.
   const config = app.get(ConfigService<EnvironmentVariables>);

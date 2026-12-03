@@ -24,8 +24,12 @@ import {
   SidebarMenuButton,
 } from "@/components/ui/sidebar";
 
+const navigationItems = [
+  { title: "Dashboard", icon: LayoutDashboard, href: "/dashboard" },
+  { title: "Projects", icon: Folder, href: "/projects" },
+];
+
 const upcomingItems = [
-  { title: "Projects", icon: Folder },
   { title: "Services", icon: Server },
   { title: "Incidents", icon: TriangleAlert },
   { title: "Logs", icon: ScrollText },
@@ -36,38 +40,60 @@ const upcomingItems = [
 // Render the navigation for protected pages.
 export function DashboardSidebar() {
   const pathname = usePathname();
-  const isActive = pathname === "/dashboard";
 
   return (
     <Sidebar collapsible="icon">
-      <SidebarHeader>
-        <div className="flex items-center gap-2 p-2">
-          <Activity className="size-6 shrink-0" />
-          <span className="font-semibold group-data-[collapsible=icon]:hidden">
-            Ops Center
-          </span>
+      <SidebarHeader className="border-b border-sidebar-border">
+        <div className="flex h-14 items-center gap-3 px-2 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
+          <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
+            <Activity className="size-5" />
+          </div>
+
+          <div className="min-w-0 group-data-[collapsible=icon]:hidden">
+            <p className="font-semibold tracking-tight">
+              Ops Center
+            </p>
+            <p className="text-xs text-sidebar-foreground/70">
+              Operations Platform
+            </p>
+          </div>
         </div>
       </SidebarHeader>
 
-      <SidebarContent>
+      <SidebarContent className="gap-4 py-3">
         <SidebarGroup>
           <SidebarGroupLabel>Workspace</SidebarGroupLabel>
 
-          <SidebarMenu>
-            <SidebarMenuItem>
-              <SidebarMenuButton
-                isActive={isActive}
-                tooltip="Dashboard"
-                render={<Link href="/dashboard" />}
-              >
-                <LayoutDashboard />
-                <span>Dashboard</span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
+          <SidebarMenu className="gap-1">
+            {navigationItems.map((item) => (
+              <SidebarMenuItem key={item.href}>
+                <SidebarMenuButton
+                  isActive={
+                    pathname === item.href ||
+                    pathname.startsWith(`${item.href}/`)
+                  }
+                  tooltip={item.title}
+                  render={<Link href={item.href} />}
+                  className="h-10 gap-3 rounded-lg data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground data-[active=true]:font-semibold"
+                >
+                  <item.icon />
+                  <span>{item.title}</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            ))}
+          </SidebarMenu>
+        </SidebarGroup>
 
+        <SidebarGroup>
+          <SidebarGroupLabel>Operations</SidebarGroupLabel>
+
+          <SidebarMenu className="gap-1">
             {upcomingItems.map((item) => (
               <SidebarMenuItem key={item.title}>
-                <SidebarMenuButton disabled>
+                <SidebarMenuButton
+                  disabled
+                  className="h-10 gap-3 rounded-lg"
+                >
                   <item.icon />
                   <span>{item.title}</span>
                 </SidebarMenuButton>

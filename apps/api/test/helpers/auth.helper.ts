@@ -1,14 +1,14 @@
 import type { INestApplication } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { randomUUID } from 'node:crypto';
-import type { UserRole } from '../../src/infrastructure/database/generated/prisma/client.js';
 import { PrismaService } from '../../src/infrastructure/database/prisma.service.js';
+import { UserRole } from '../../src/infrastructure/database/generated/prisma/enums.js';
 
 // Create an isolated test identity for authenticated API requests.
 export async function createAuthenticatedTestUser(
   app: INestApplication,
   prisma: PrismaService,
-  role: UserRole = 'OWNER',
+  role: UserRole = UserRole.OWNER,
 ) {
   if (
     !process.env.DATABASE_URL ||

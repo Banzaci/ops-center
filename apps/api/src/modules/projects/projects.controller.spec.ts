@@ -2,6 +2,12 @@ import { Test } from '@nestjs/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ProjectsController } from './projects.controller.js';
 import { ProjectsService } from './projects.service.js';
+import { UserRole } from '../../infrastructure/database/generated/prisma/enums.js';
+
+const user = {
+  id: 'user-1',
+  role: UserRole.OWNER,
+};
 
 describe('ProjectsController', () => {
   let controller: ProjectsController;
@@ -41,8 +47,8 @@ describe('ProjectsController', () => {
 
     serviceMock.findAll.mockResolvedValue(projects);
 
-    expect(await controller.findAll()).toEqual(projects);
-    expect(serviceMock.findAll).toHaveBeenCalledOnce();
+    expect(await controller.findAll(user)).toEqual(projects);
+    expect(serviceMock.findAll).toHaveBeenCalledWith(user);
   });
 
   // Verify that validated project data reaches the service.
@@ -52,8 +58,7 @@ describe('ProjectsController', () => {
 
     serviceMock.create.mockResolvedValue(project);
 
-    expect(await controller.create(dto)).toEqual(project);
-
-    expect(serviceMock.create).toHaveBeenCalledWith(dto);
+    expect(await controller.create(user, dto)).toEqual(project);
+    expect(serviceMock.create).toHaveBeenCalledWith(user, dto);
   });
 });

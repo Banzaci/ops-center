@@ -4,10 +4,12 @@ import { JwtService } from '@nestjs/jwt';
 import { randomUUID } from 'node:crypto';
 import { beforeAll, afterAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
+
 import { createAuthenticatedTestUser } from '../helpers/auth.helper.js';
 import { AppModule } from '../../src/app.module.js';
 import { configureApp } from '../../src/config/app.config.js';
 import { PrismaService } from '../../src/infrastructure/database/prisma.service.js';
+import { UserRole } from '../../src/infrastructure/database/generated/prisma/enums.js';
 
 describe('Auth E2E', () => {
   let app: INestApplication;
@@ -59,7 +61,7 @@ describe('Auth E2E', () => {
       .send(credentials)
       .expect(201);
 
-    expect(response.body.role).toBe('OWNER');
+    expect(response.body.role).toBe(UserRole.OWNER);
     expect(response.body).not.toHaveProperty('passwordHash');
 
     const user = await prisma.user.findUniqueOrThrow({
@@ -79,7 +81,7 @@ describe('Auth E2E', () => {
       .send(credentials)
       .expect(401);
 
-    // Simulate email verification until the verification feature exists.
+    // Simulate email verification until the feature exists.
     await prisma.user.update({
       where: { id: user.id },
       data: { emailVerified: true },
@@ -117,7 +119,7 @@ describe('Auth E2E', () => {
       .post('/v1/auth/register')
       .send({
         ...credentials,
-        role: 'ADMIN',
+        role: UserRole.ADMIN,
       })
       .expect(400);
   });
@@ -148,7 +150,7 @@ describe('Auth E2E', () => {
       .expect(401);
   });
 
-  // Reject expired tokens even when they have a valid signature.
+  // Reject expired tokens even with a valid signature.
   it('should reject expired access tokens', async () => {
     const jwt = app.get(JwtService);
 
@@ -163,19 +165,49 @@ describe('Auth E2E', () => {
       .expect(401);
   });
 
-  // Keep the liveness endpoint accessible to monitoring systems.
+  // Keep the liveness endpoint publicly accessible.
   it('should allow public health checks', async () => {
     await request(app.getHttpServer())
       .get('/v1/health')
       .expect(200);
   });
 
-  // Verify role enforcement through the complete HTTP request lifecycle.
+  // Verify project read access for all supported roles.
   it.each([
-    ['ADMIN', 200],
-    ['OWNER', 200],
-    ['WORKER', 403],
-  ] as const)('should enforce permissions for %s', async (role, status) => {
+    UserRole.ADMIN,
+    UserRole.OWNER,
+    UserRole.WORKER,
+  ])('should allow project listings for %s', async (role) => {
+    const user = await createAuthenticatedTestUser(
+      app,
+      prisma,
+      role,
+    );
+
+    try {
+      const response = await request(app.getHttpServer())
+        .get('/v1/projects')
+        .set('Authorization', `Bearer ${user.token}`)
+        .expect(200);
+
+      expect(Array.isArray(response.body)).toBe(true);
+
+      if (role !== UserRole.ADMIN) {
+        expect(response.body).toEqual([]);
+      }
+    } finally {
+      await prisma.user.delete({
+        where: { id: user.userId },
+      });
+    }
+  });
+
+  // Verify session access for every supported role.
+  it.each([
+    UserRole.ADMIN,
+    UserRole.OWNER,
+    UserRole.WORKER,
+  ])('should return the current %s identity', async (role) => {
     const user = await createAuthenticatedTestUser(
       app,
       prisma,
@@ -184,43 +216,19 @@ describe('Auth E2E', () => {
 
     try {
       await request(app.getHttpServer())
-        .get('/v1/projects')
+        .get('/v1/auth/me')
         .set('Authorization', `Bearer ${user.token}`)
-        .expect(status);
+        .expect(200)
+        .expect({
+          id: user.userId,
+          role,
+        });
     } finally {
-      // Remove only the identity created by this test.
       await prisma.user.delete({
         where: { id: user.userId },
       });
     }
   });
-
-  // Verify session access for every supported role.
-  it.each(['ADMIN', 'OWNER', 'WORKER'] as const)(
-    'should return the current %s identity',
-    async (role) => {
-      const user = await createAuthenticatedTestUser(
-        app,
-        prisma,
-        role,
-      );
-
-      try {
-        await request(app.getHttpServer())
-          .get('/v1/auth/me')
-          .set('Authorization', `Bearer ${user.token}`)
-          .expect(200)
-          .expect({
-            id: user.userId,
-            role,
-          });
-      } finally {
-        await prisma.user.delete({
-          where: { id: user.userId },
-        });
-      }
-    },
-  );
 
   // Reject requests without an authenticated session.
   it('should reject anonymous session requests', async () => {

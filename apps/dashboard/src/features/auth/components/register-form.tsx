@@ -52,9 +52,11 @@ export function RegisterForm() {
 
   if (registered) {
     return (
-      <p role="status" className="text-sm text-green-600">
-        Account created. Email verification is required.
-      </p>
+      <div className="rounded-lg border border-success/20 bg-success/10 p-4">
+        <p role="status" className="text-sm text-success">
+          Account created. Email verification is required.
+        </p>
+      </div>
     );
   }
 

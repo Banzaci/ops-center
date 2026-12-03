@@ -2,50 +2,68 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../infrastructure/database/prisma.service.js';
 import { Prisma } from '../../infrastructure/database/generated/prisma/client.js';
 import { ProjectHasServicesError } from './errors/project-has-services.error.js';
+import type { AuthenticatedUser } from '../auth/decorators/current-user.decorator.js';
+
+import {
+  projectReadScope,
+  projectWriteScope,
+} from './policies/project-access.policy.js';
 
 @Injectable()
 export class ProjectsRepository {
   // Reuse the shared client to avoid additional connection pools.
   constructor(private readonly prisma: PrismaService) {}
 
-  // Return projects in a predictable order.
-  findAll() {
+  // Return accessible projects in a predictable order.
+  findAll(user: AuthenticatedUser) {
     return this.prisma.project.findMany({
+      where: projectReadScope(user),
       orderBy: { name: 'asc' },
     });
   }
 
-  // Retrieve a project using its indexed primary key.
-  findById(id: string) {
+  // Retrieve a project within the user's access scope.
+  findById(user: AuthenticatedUser, id: string) {
     return this.prisma.project.findUnique({
-      where: { id },
+      where: {
+        id,
+        AND: projectReadScope(user),
+      },
     });
   }
 
-  // Isolate project persistence from business logic.
-  create(name: string) {
+  // Assign ownership using the authenticated identity.
+  create(user: AuthenticatedUser, name: string) {
     return this.prisma.project.create({
-      data: { name },
+      data: {
+        name,
+        ownerId: user.id,
+      },
     });
   }
 
-  // Update directly to avoid a race condition between read and write.
-  update(id: string, name: string) {
+  // Apply authorization and modification in the same operation.
+  update(user: AuthenticatedUser, id: string, name: string) {
     return this.handleMissingRecord(
       this.prisma.project.update({
-        where: { id },
+        where: {
+          id,
+          AND: projectWriteScope(user),
+        },
         data: { name },
       }),
     );
   }
 
-  // Delete directly to avoid relying on a previous existence check.
-  // Preserve dependent services by respecting database constraints.
-  async remove(id: string) {
+  // Delete an accessible project while preserving constraints.
+  async remove(user: AuthenticatedUser, id: string) {
     try {
       return await this.handleMissingRecord(
         this.prisma.project.delete({
-          where: { id },
+          where: {
+            id,
+            AND: projectWriteScope(user),
+          },
         }),
       );
     } catch (error) {

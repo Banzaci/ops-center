@@ -1,16 +1,20 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { ServicesRepository } from './services.repository.js';
 import type { CreateServiceDto } from './dto/create-service.dto.js';
-import { UpdateMonitoringDto } from './dto/update-monitoring.dto.js';
+import type { UpdateMonitoringDto } from './dto/update-monitoring.dto.js';
+import type { AuthenticatedUser } from '../auth/decorators/current-user.decorator.js';
 
 @Injectable()
 export class ServicesService {
   // Separate business rules from database operations.
   constructor(private readonly repository: ServicesRepository) {}
 
-  // Return a meaningful error when the parent project is missing.
-  async findAll(projectId: string) {
-    const services = await this.repository.findByProjectId(projectId);
+  // Return services belonging to an accessible project.
+  async findAll(user: AuthenticatedUser, projectId: string) {
+    const services = await this.repository.findByProjectId(
+      user,
+      projectId,
+    );
 
     if (services === null) {
       throw new NotFoundException('Project not found');
@@ -19,9 +23,17 @@ export class ServicesService {
     return services;
   }
 
-  // Translate a missing project into an application-level error.
-  async create(projectId: string, dto: CreateServiceDto) {
-    const service = await this.repository.create(projectId, dto.name);
+  // Register a service within the user's write scope.
+  async create(
+    user: AuthenticatedUser,
+    projectId: string,
+    dto: CreateServiceDto,
+  ) {
+    const service = await this.repository.create(
+      user,
+      projectId,
+      dto.name,
+    );
 
     if (!service) {
       throw new NotFoundException('Project not found');
@@ -30,13 +42,15 @@ export class ServicesService {
     return service;
   }
 
-  // Translate missing services into predictable application errors.
+  // Update monitoring within an accessible project.
   async updateMonitoring(
+    user: AuthenticatedUser,
     projectId: string,
     serviceId: string,
     dto: UpdateMonitoringDto,
   ) {
     const service = await this.repository.updateMonitoring(
+      user,
       projectId,
       serviceId,
       dto,
