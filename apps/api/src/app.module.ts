@@ -1,5 +1,4 @@
 import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
 import { createObserveModule } from '@nestjs/observe';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
@@ -9,6 +8,11 @@ import { ProjectsModule } from './modules/projects/projects.module.js';
 import { ServicesModule } from './modules/services/services.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
+import { MonitoringModule } from './modules/monitoring/monitoring.module.js';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { BullModule } from '@nestjs/bullmq';
+import type { EnvironmentVariables } from './config/env.validation.js';
+import { IncidentsModule } from './modules/incidents/incidents.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -17,6 +21,17 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     ConfigModule.forRoot({
       isGlobal: true,
       validate: validateEnv,
+    }),
+    // Separate queue data between environments.
+    BullModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<EnvironmentVariables>) => ({
+        prefix: `ops-center-${config.getOrThrow('NODE_ENV', { infer: true })}`,
+        connection: {
+          host: config.getOrThrow('REDIS_HOST', { infer: true }),
+          port: config.getOrThrow('REDIS_PORT', { infer: true }),
+        },
+      }),
     }),
     // Distributed tracing, auto-correlated logs, request/job metrics, error
     // telemetry, alarms, and more — out of the box. Sign up at https://observe.nestjs.com,
@@ -31,6 +46,8 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     ServicesModule,
     UsersModule,
     AuthModule,
+    MonitoringModule,
+    IncidentsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

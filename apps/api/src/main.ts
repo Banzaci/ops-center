@@ -15,6 +15,7 @@ async function bootstrap() {
   const port = config.getOrThrow('PORT', { infer: true });
   // Enable graceful shutdown to release database connections.
   app.enableShutdownHooks();
+  app.enableShutdownHooks();
   
   await app.listen(port);
 }

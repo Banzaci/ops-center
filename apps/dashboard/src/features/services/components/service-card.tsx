@@ -3,6 +3,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { StatusBadge } from "@/components/custom/status-badge";
 import { MonitoringForm } from "@/features/services/components/monitoring-form";
 import type { Service } from "@/features/services/services.types";
+import { ServiceMonitoring } from "@/features/monitoring/components/service-monitoring";
 
 type Props = {
   service: Service;
@@ -82,7 +83,16 @@ export function ServiceCard({ service, canManage }: Props) {
           </div>
         )}
 
-        {canManage && <MonitoringForm service={service} />}
+      {service.type === "HTTP" && (
+        <div className="border-t pt-5">
+          <ServiceMonitoring
+            projectId={service.projectId}
+            serviceId={service.id}
+          />
+        </div>
+      )}
+
+      {canManage && <MonitoringForm service={service} />}
       </CardContent>
     </Card>
   );

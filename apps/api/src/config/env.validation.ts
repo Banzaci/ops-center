@@ -6,6 +6,13 @@ const envSchema = z.object({
   PORT: z.coerce.number().int().min(1).max(65535),
   // Require a strong signing secret to protect access tokens.
   JWT_SECRET: z.string().regex(/^[a-f0-9]{64}$/i),
+  REDIS_HOST: z.string().trim().min(1).default('127.0.0.1'),
+  REDIS_PORT: z.coerce.number().int().min(1).max(65535).default(6380),
+
+  // Keep automatic monitoring disabled until explicitly enabled.
+  MONITORING_AUTOMATION_ENABLED: z.enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
 });
 
 // Derive the TypeScript type to avoid duplicating the schema.

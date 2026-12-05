@@ -27,7 +27,10 @@ model Service {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-
+  // Preserve the history of executed health checks.
+  healthCheckResults HealthCheckResult[]
+  incidents Incident[]
+  
   @@index([projectId])
   @@map("services")
 }

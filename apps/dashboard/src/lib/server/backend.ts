@@ -112,6 +112,7 @@ export async function forwardAuth(
 }
 
 // Define explicitly permitted backend endpoints.
+// Define explicitly permitted backend endpoints.
 function getAllowedMethods(path: string[]): string[] {
   if (path[0] !== "projects") {
     return [];
@@ -129,6 +130,10 @@ function getAllowedMethods(path: string[]): string[] {
     return ["GET", "PATCH", "DELETE"];
   }
 
+  if (path.length === 3 && path[2] === "incidents") {
+    return ["GET"];
+  }
+
   if (path[2] !== "services") {
     return [];
   }
@@ -142,7 +147,7 @@ function getAllowedMethods(path: string[]): string[] {
     z.uuid().safeParse(path[3]).success &&
     path[4] === "monitoring"
   ) {
-    return ["PUT"];
+    return ["GET", "PUT"];
   }
 
   return [];

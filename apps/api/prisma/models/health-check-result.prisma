@@ -1,0 +1,26 @@
+enum HealthCheckStatus {
+  SUCCESS
+  HTTP_STATUS_MISMATCH
+  TIMEOUT
+  NETWORK_ERROR
+  SECURITY_BLOCKED
+  INTERNAL_ERROR
+}
+
+model HealthCheckResult {
+  id String @id @default(uuid()) @db.Uuid
+
+  serviceId String  @db.Uuid
+  service   Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  status             HealthCheckStatus
+  statusCode         Int?
+  expectedStatusCode Int
+  durationMs         Int
+
+  checkedAt DateTime @db.Timestamptz(3)
+
+  @@index([serviceId, checkedAt(sort: Desc)])
+  @@index([checkedAt])
+  @@map("health_check_results")
+}

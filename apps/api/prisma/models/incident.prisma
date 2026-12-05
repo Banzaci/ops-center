@@ -1,0 +1,17 @@
+model Incident {
+  id              String            @id @default(uuid()) @db.Uuid
+  serviceId       String            @db.Uuid
+  service         Service           @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  initialStatus   HealthCheckStatus
+  lastStatus      HealthCheckStatus
+  failureCount    Int               @default(1)
+
+  openedAt        DateTime          @db.Timestamptz(3)
+  lastFailureAt   DateTime          @db.Timestamptz(3)
+  resolvedAt      DateTime?         @db.Timestamptz(3)
+
+  @@index([serviceId, resolvedAt])
+  @@index([openedAt(sort: Desc)])
+  @@map("incidents")
+}

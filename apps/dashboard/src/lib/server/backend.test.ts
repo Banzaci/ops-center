@@ -320,7 +320,6 @@ describe("Protected BFF", () => {
   it.each([
     { path: servicesPath, method: "DELETE" },
     { path: servicesPath, method: "PUT" },
-    { path: monitoringPath, method: "GET" },
     { path: monitoringPath, method: "PATCH" },
     { path: monitoringPath, method: "POST" },
   ])("should reject unsupported method: $method", async ({ path, method }) => {
@@ -389,5 +388,34 @@ describe("Protected BFF", () => {
     expect(response.status).toBe(400);
     expect(fetchMock).not.toHaveBeenCalled();
   });
+  it.each([
+  "services/22222222-2222-4222-8222-222222222222/monitoring",
+  "incidents",
+])("should allow GET requests to %s", async (endpoint) => {
+  const path = [
+    "projects",
+    "11111111-1111-4111-8111-111111111111",
+    ...endpoint.split("/"),
+  ];
+
+  fetchMock.mockResolvedValueOnce(
+    Response.json({ success: true }),
+  );
+
+  const response = await forwardProtected(
+    new Request(
+      `http://localhost:3001/api/${path.join("/")}`,
+    ),
+    path,
+    "test-token",
+  );
+
+  expect(response.status).toBe(200);
+
+  expect(fetchMock).toHaveBeenCalledWith(
+    expect.stringContaining(path.join("/")),
+    expect.objectContaining({ method: "GET" }),
+  );
+});
 });
 });

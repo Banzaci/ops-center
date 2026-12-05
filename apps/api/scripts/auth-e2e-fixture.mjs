@@ -44,6 +44,16 @@ try {
 
     try {
       await client.query(
+        `DELETE FROM services
+        WHERE "projectId" IN (
+          SELECT id FROM projects
+          WHERE "ownerId" = (
+            SELECT id FROM users WHERE email = $1
+          )
+        )`,
+        [email],
+      );
+      await client.query(
         `DELETE FROM projects
         WHERE "ownerId" = (
           SELECT id FROM users WHERE email = $1
