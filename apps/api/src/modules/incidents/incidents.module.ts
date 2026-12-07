@@ -12,5 +12,6 @@ import { IncidentsRepository } from './incidents.repository.js';
     IncidentsService,
     IncidentsRepository,
   ],
+  exports: [IncidentsService],
 })
 export class IncidentsModule {}

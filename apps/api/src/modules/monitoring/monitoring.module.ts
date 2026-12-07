@@ -20,7 +20,7 @@ import { MonitoringLifecycle } from './monitoring.lifecycle.js';
   ],
 
   controllers: [MonitoringController],
-
+  exports: [MonitoringService],
   providers: [
     MonitoringService,
     MonitoringRepository,

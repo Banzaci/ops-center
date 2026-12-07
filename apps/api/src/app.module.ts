@@ -13,6 +13,8 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { BullModule } from '@nestjs/bullmq';
 import type { EnvironmentVariables } from './config/env.validation.js';
 import { IncidentsModule } from './modules/incidents/incidents.module.js';
+import { LogsModule } from './modules/logs/logs.module.js';
+import { AiModule } from './modules/ai/ai.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -48,6 +50,8 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     AuthModule,
     MonitoringModule,
     IncidentsModule,
+    LogsModule,
+    AiModule,
   ],
   controllers: [AppController],
   providers: [AppService],

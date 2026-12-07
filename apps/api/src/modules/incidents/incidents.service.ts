@@ -28,4 +28,17 @@ export class IncidentsService {
 
     return this.repository.findByProject(user, projectId);
   }
+  // Retrieve incident evidence for a specific service.
+  findByService(
+    user: AuthenticatedUser,
+    projectId: string,
+    serviceId: string,
+  ) {
+    return this.repository.findByService(
+      user,
+      projectId,
+      serviceId,
+    );
+  }
+  
 }

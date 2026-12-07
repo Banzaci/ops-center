@@ -8,11 +8,19 @@ const envSchema = z.object({
   JWT_SECRET: z.string().regex(/^[a-f0-9]{64}$/i),
   REDIS_HOST: z.string().trim().min(1).default('127.0.0.1'),
   REDIS_PORT: z.coerce.number().int().min(1).max(65535).default(6380),
-
+    LOKI_URL: z.url({
+    protocol: /^https?$/,
+  }).default('http://127.0.0.1:3110'),
   // Keep automatic monitoring disabled until explicitly enabled.
   MONITORING_AUTOMATION_ENABLED: z.enum(['true', 'false'])
     .default('false')
     .transform((value) => value === 'true'),
+  AI_PROVIDER: z.enum(['mock', 'ollama']).default('mock'),
+  OLLAMA_URL: z.url({
+    protocol: /^https?$/,
+  }).default('http://127.0.0.1:11434'),
+
+  OLLAMA_MODEL: z.string().trim().min(1).optional(),
 });
 
 // Derive the TypeScript type to avoid duplicating the schema.

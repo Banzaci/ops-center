@@ -9,6 +9,10 @@ const validConfig = {
   JWT_SECRET: '91bc7526d39ff7642f7b58f0cbd9cb9ce4929f1fbebd57d661a7f0adbb11ebd3',
   REDIS_HOST: '127.0.0.1',
   REDIS_PORT: '6380',
+  LOKI_URL: 'http://localhost:3100',
+  AI_PROVIDER: 'mock',
+  OLLAMA_URL: 'http://127.0.0.1:11434',
+  OLLAMA_MODEL: 'qwen3:8b',
   MONITORING_AUTOMATION_ENABLED: 'false',
 };
 

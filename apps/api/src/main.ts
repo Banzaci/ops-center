@@ -3,10 +3,14 @@ import { ConfigService } from '@nestjs/config';
 import { AppModule, ObserveInstrument } from './app.module.js';
 import { EnvironmentVariables } from './config/env.validation.js';
 import { configureApp } from './config/app.config.js';
+import { ConsoleLogger } from '@nestjs/common';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
     instrument: ObserveInstrument,
+    logger: new ConsoleLogger({
+      json: true,
+    }),
   });
   configureApp(app);
   // Provide type-safe access to validated configuration.

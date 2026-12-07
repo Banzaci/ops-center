@@ -141,6 +141,13 @@ function getAllowedMethods(path: string[]): string[] {
   if (path.length === 3) {
     return ["GET", "POST"];
   }
+  if (
+    path.length === 5 &&
+    z.uuid().safeParse(path[3]).success &&
+    path[4] === "logs"
+  ) {
+    return ["GET"];
+  }
 
   if (
     path.length === 5 &&

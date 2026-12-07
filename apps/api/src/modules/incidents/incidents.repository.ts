@@ -49,4 +49,31 @@ export class IncidentsRepository {
       take: 100,
     });
   }
+  // Retrieve recent incidents for an authorized service.
+  findByService(
+    user: AuthenticatedUser,
+    projectId: string,
+    serviceId: string,
+  ) {
+    return this.prisma.incident.findMany({
+      where: {
+        serviceId,
+        service: {
+          projectId,
+          project: projectReadScope(user),
+        },
+      },
+      select: {
+        lastStatus: true,
+        failureCount: true,
+        openedAt: true,
+        resolvedAt: true,
+      },
+      orderBy: [
+        { openedAt: 'desc' },
+        { id: 'desc' },
+      ],
+      take: 20,
+    });
+  }
 }
