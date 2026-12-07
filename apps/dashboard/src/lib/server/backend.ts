@@ -156,7 +156,13 @@ function getAllowedMethods(path: string[]): string[] {
   ) {
     return ["GET", "PUT"];
   }
-
+  if (
+    path.length === 5 &&
+    z.uuid().safeParse(path[3]).success &&
+    path[4] === "analysis"
+  ) {
+    return ["POST"];
+  }
   return [];
 }
 
@@ -242,7 +248,9 @@ export async function forwardProtected(
         body,
         cache: "no-store",
         redirect: "error",
-        signal: AbortSignal.timeout(10_000),
+        signal: AbortSignal.timeout(
+          path[4] === "analysis" ? 120_000 : 10_000,
+        ),
       },
     );
 

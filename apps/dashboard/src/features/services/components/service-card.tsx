@@ -5,6 +5,7 @@ import { MonitoringForm } from "@/features/services/components/monitoring-form";
 import type { Service } from "@/features/services/services.types";
 import { ServiceMonitoring } from "@/features/monitoring/components/service-monitoring";
 import { ServiceLogs } from "@/features/logs/components/service-logs";
+import { ServiceAnalysis } from "@/features/ai/components/service-analysis";
 
 type Props = {
   service: Service;
@@ -93,10 +94,16 @@ export function ServiceCard({ service, canManage }: Props) {
         </div>
       )}
       {service.type === "HTTP" && (
-        <ServiceLogs
-          projectId={service.projectId}
-          serviceId={service.id}
-        />
+        <>
+          <ServiceLogs
+            projectId={service.projectId}
+            serviceId={service.id}
+          />
+          <ServiceAnalysis
+            projectId={service.projectId}
+            serviceId={service.id}
+          />
+        </>
       )}
       {canManage && <MonitoringForm service={service} />}
       </CardContent>
