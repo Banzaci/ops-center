@@ -1,7 +1,9 @@
+
 import {
   BadGatewayException,
   Inject,
   Injectable,
+  Logger,
 } from '@nestjs/common';
 
 import { MonitoringService } from '../monitoring/monitoring.service.js';
@@ -17,8 +19,16 @@ import {
   type AnalysisContext,
 } from './providers/ai.provider.js';
 
+// Distinguish unused tools, successful execution
+// and unavailable evidence.
+type ToolExecution =
+  | { status: 'not_called' }
+  | { status: 'completed'; records: number }
+  | { status: 'unavailable' };
+
 @Injectable()
 export class AiService {
+  private readonly logger = new Logger(AiService.name);
   constructor(
     private readonly monitoring: MonitoringService,
     private readonly incidents: IncidentsService,
@@ -33,6 +43,11 @@ export class AiService {
     projectId: string,
     serviceId: string,
   ) {
+    const startedAt = Date.now();
+
+    this.logger.log(
+      `Starting AI analysis using ${this.provider.name}`,
+    );
     const monitoring = await this.monitoring.getServiceMonitoring(
       user,
       projectId,
@@ -50,23 +65,61 @@ export class AiService {
       failedChecks: monitoring.failedChecks,
     };
 
+    // Keep execution state isolated per analysis request.
+    const toolExecutions: Record<
+      keyof AiTools,
+      ToolExecution
+    > = {
+      getRecentIncidents: {
+        status: 'not_called',
+      },
+      getRecentLogs: {
+        status: 'not_called',
+      },
+    };
+
     const tools: AiTools = {
-      getRecentIncidents: () =>
-        this.incidents.findByService(
+      getRecentIncidents: async () => {
+        this.logger.log('Executing tool: getRecentIncidents');
+        const incidents = await this.incidents.findByService(
           user,
           projectId,
           serviceId,
-        ),
+        );
+
+        // Record actual execution rather than trusting the AI.
+        toolExecutions.getRecentIncidents = {
+          status: 'completed',
+          records: incidents.length,
+        };
+
+        return incidents;
+      },
 
       getRecentLogs: async () => {
+        this.logger.log('Executing tool: getRecentLogs');
         try {
-          return await this.logs.findByService(
+          const logs = await this.logs.findByService(
             user,
             projectId,
             serviceId,
           );
+
+          toolExecutions.getRecentLogs =
+            logs === null
+              ? { status: 'unavailable' }
+              : {
+                  status: 'completed',
+                  records: logs.length,
+                };
+
+          return logs;
         } catch (error) {
           if (error instanceof BadGatewayException) {
+            toolExecutions.getRecentLogs = {
+              status: 'unavailable',
+            };
+
             return null;
           }
 
@@ -80,10 +133,15 @@ export class AiService {
       tools,
     );
 
+    this.logger.log(
+      `AI analysis completed in ${Date.now() - startedAt} ms`,
+    );
+
     return {
       provider: this.provider.name,
       context,
       analysis,
+      toolExecutions,
       analyzedAt: new Date().toISOString(),
     };
   }

@@ -15,12 +15,18 @@ const envSchema = z.object({
   MONITORING_AUTOMATION_ENABLED: z.enum(['true', 'false'])
     .default('false')
     .transform((value) => value === 'true'),
-  AI_PROVIDER: z.enum(['mock', 'ollama']).default('mock'),
+  AI_PROVIDER: z.enum([
+    'mock',
+    'ollama',
+    'openai',
+  ]).default('mock'),
   OLLAMA_URL: z.url({
     protocol: /^https?$/,
   }).default('http://127.0.0.1:11434'),
 
   OLLAMA_MODEL: z.string().trim().min(1).optional(),
+  OPENAI_API_KEY: z.string().trim().min(1).optional(),
+  OPENAI_MODEL: z.string().trim().min(1).optional(),
 });
 
 // Derive the TypeScript type to avoid duplicating the schema.

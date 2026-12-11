@@ -1,0 +1,22 @@
+logging {
+  level = "info"
+}
+
+loki.source.file "api" {
+  targets = [
+    {
+      __path__ = "/var/log/ops-center/api.log",
+      service = "api",
+      application = "ops-center",
+      environment = "development",
+    },
+  ]
+
+  forward_to = [loki.write.local.receiver]
+}
+
+loki.write "local" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}

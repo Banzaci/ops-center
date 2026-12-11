@@ -184,4 +184,81 @@ describe('AiService', () => {
     expect(incidents.findByService).not.toHaveBeenCalled();
     expect(logs.findByService).not.toHaveBeenCalled();
   });
+
+  it('should track executed tools', async () => {
+    const { service } = setup();
+
+    const result = await service.analyzeService(
+      user,
+      'project-id',
+      'service-id',
+    );
+
+    expect(result.toolExecutions).toEqual({
+      getRecentIncidents: {
+        status: 'completed',
+        records: 1,
+      },
+      getRecentLogs: {
+        status: 'completed',
+        records: 1,
+      },
+    });
+  });
+
+  it('should distinguish empty results from unavailable logs', async () => {
+    const { service, incidents, logs } = setup();
+
+    incidents.findByService.mockResolvedValue([]);
+    logs.findByService.mockRejectedValue(
+      new BadGatewayException(),
+    );
+
+    const result = await service.analyzeService(
+      user,
+      'project-id',
+      'service-id',
+    );
+
+    expect(result.toolExecutions).toEqual({
+      getRecentIncidents: {
+        status: 'completed',
+        records: 0,
+      },
+      getRecentLogs: {
+        status: 'unavailable',
+      },
+    });
+  });
+
+  it('should track unused tools', async () => {
+    const { service, provider } = setup();
+
+    vi.spyOn(provider, 'analyze').mockResolvedValue({
+      summary: 'Service analysis.',
+      recommendations: [],
+      evidence: {
+        incidentsReviewed: 0,
+        openIncidents: 0,
+        logsReviewed: null,
+        failedChecksInLogs: null,
+      },
+    });
+
+    const result = await service.analyzeService(
+      user,
+      'project-id',
+      'service-id',
+    );
+
+    expect(result.toolExecutions).toEqual({
+      getRecentIncidents: {
+        status: 'not_called',
+      },
+      getRecentLogs: {
+        status: 'not_called',
+      },
+    });
+  });
+
 });
