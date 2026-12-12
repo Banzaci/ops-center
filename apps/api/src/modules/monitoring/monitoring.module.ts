@@ -10,12 +10,16 @@ import { HttpCheckExecutor } from './executors/http-check.executor.js';
 import { MONITORING_QUEUE } from './monitoring.constants.js';
 import { MonitoringScheduler } from './monitoring.scheduler.js';
 import { MonitoringLifecycle } from './monitoring.lifecycle.js';
+import { AI_ANALYSIS_QUEUE } from '../ai/ai-analysis.constants.js';
 
 @Module({
   imports: [
     PrismaModule,
     BullModule.registerQueue({
       name: MONITORING_QUEUE,
+    }),
+    BullModule.registerQueue({
+      name: AI_ANALYSIS_QUEUE,
     }),
   ],
 

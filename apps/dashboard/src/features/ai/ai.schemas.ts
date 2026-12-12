@@ -1,7 +1,23 @@
+
 import { z } from "zod";
 
+// Distinguish unused tools, completed executions
+// and unavailable data sources.
+const toolExecutionSchema = z.discriminatedUnion("status", [
+  z.object({
+    status: z.literal("not_called"),
+  }),
+  z.object({
+    status: z.literal("completed"),
+    records: z.number().int().nonnegative(),
+  }),
+  z.object({
+    status: z.literal("unavailable"),
+  }),
+]);
+
 export const aiAnalysisSchema = z.object({
-  provider: z.enum(["mock", "ollama"]),
+  provider: z.enum(["mock", "ollama", "openai"]),
 
   context: z.object({
     serviceId: z.uuid(),
@@ -31,6 +47,11 @@ export const aiAnalysisSchema = z.object({
       logsReviewed: z.number().nullable(),
       failedChecksInLogs: z.number().nullable(),
     }),
+  }),
+
+  toolExecutions: z.object({
+    getRecentIncidents: toolExecutionSchema,
+    getRecentLogs: toolExecutionSchema,
   }),
 
   analyzedAt: z.iso.datetime(),

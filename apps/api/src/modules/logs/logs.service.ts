@@ -32,4 +32,9 @@ export class LogsService {
 
     return this.loki.getServiceLogs(service.id);
   }
+
+  // Retrieve logs for an internally verified incident target.
+  findForIncidentAnalysis(serviceId: string) {
+    return this.loki.getServiceLogs(serviceId);
+  }
 }

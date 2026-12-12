@@ -21,7 +21,24 @@ export class IncidentsRepository {
       select: { id: true },
     });
   }
-
+  // Resolve the service associated with an incident.
+  findAnalysisTarget(incidentId: string, serviceId: string) {
+    return this.prisma.incident.findFirst({
+      where: {
+        id: incidentId,
+        serviceId,
+      },
+      select: {
+        id: true,
+        serviceId: true,
+        service: {
+          select: {
+            projectId: true,
+          },
+        },
+      },
+    });
+  }
   // Retrieve recent incidents within the user's access scope.
   findByProject(
     user: AuthenticatedUser,
@@ -61,6 +78,29 @@ export class IncidentsRepository {
         service: {
           projectId,
           project: projectReadScope(user),
+        },
+      },
+      select: {
+        lastStatus: true,
+        failureCount: true,
+        openedAt: true,
+        resolvedAt: true,
+      },
+      orderBy: [
+        { openedAt: 'desc' },
+        { id: 'desc' },
+      ],
+      take: 20,
+    });
+  }
+
+  // Retrieve recent incidents for a verified analysis target.
+  findForIncidentAnalysis(projectId: string, serviceId: string) {
+    return this.prisma.incident.findMany({
+      where: {
+        serviceId,
+        service: {
+          projectId,
         },
       },
       select: {

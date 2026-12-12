@@ -11,7 +11,10 @@ model Incident {
   lastFailureAt   DateTime          @db.Timestamptz(3)
   resolvedAt      DateTime?         @db.Timestamptz(3)
 
+  analysis IncidentAnalysis?
+
   @@index([serviceId, resolvedAt])
   @@index([openedAt(sort: Desc)])
+  
   @@map("incidents")
 }

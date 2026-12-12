@@ -1,0 +1,9 @@
+model IncidentAnalysis {
+  incidentId String   @id @db.Uuid
+  report     Json
+  createdAt  DateTime @default(now())
+
+  incident Incident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+
+  @@map("incident_analyses")
+}

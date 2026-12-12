@@ -1,10 +1,13 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-
+import { AiAnalysisRepository } from './ai-analysis.repository.js';
+import { PrismaModule } from '../../infrastructure/database/prisma.module.js';
 import { MonitoringModule } from '../monitoring/monitoring.module.js';
 import { IncidentsModule } from '../incidents/incidents.module.js';
 import { LogsModule } from '../logs/logs.module.js';
-
+import { BullModule } from '@nestjs/bullmq';
+import { AiAnalysisWorker } from './ai-analysis.worker.js';
+import { AI_ANALYSIS_QUEUE } from './ai-analysis.constants.js';
 import { AiController } from './ai.controller.js';
 import { AiService } from './ai.service.js';
 import { AI_PROVIDER, type AiProvider } from './providers/ai.provider.js';
@@ -19,11 +22,17 @@ import type { EnvironmentVariables } from '../../config/env.validation.js';
     MonitoringModule,
     IncidentsModule,
     LogsModule,
+    PrismaModule,
+    BullModule.registerQueue({
+      name: AI_ANALYSIS_QUEUE,
+    }),
   ],
   controllers: [AiController],
   providers: [
     AiService,
+    AiAnalysisRepository,
     MockAiProvider,
+    AiAnalysisWorker,
     OllamaAiProvider,
     {
       provide: AI_PROVIDER,

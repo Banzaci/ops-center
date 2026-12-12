@@ -105,7 +105,7 @@ export class MonitoringRepository {
           },
         });
       } else {
-        await tx.incident.create({
+        const openedIncident = await tx.incident.create({
           data: {
             serviceId: input.serviceId,
             initialStatus: input.status,
@@ -114,6 +114,10 @@ export class MonitoringRepository {
             lastFailureAt: input.checkedAt,
           },
         });
+        return {
+          ...result,
+          openedIncidentId: openedIncident.id,
+        };
       }
 
       return result;
@@ -130,7 +134,6 @@ export class MonitoringRepository {
       take: 50,
     });
   }
-
   // Retrieve the current configuration for an enabled HTTP service.
   findEnabledService(serviceId: string) {
     return this.prisma.service.findFirst({
@@ -173,6 +176,31 @@ export class MonitoringRepository {
         id: serviceId,
         projectId,
         project: projectReadScope(user),
+      },
+      select: {
+        id: true,
+        name: true,
+        monitoringEnabled: true,
+        intervalSeconds: true,
+        healthCheckResults: {
+          orderBy: [
+            { checkedAt: 'desc' },
+            { id: 'desc' },
+          ],
+          take: 50,
+        },
+      },
+    });
+  }
+  // Retrieve monitoring history for an internally verified target.
+  findServiceHistoryForIncident(
+    projectId: string,
+    serviceId: string,
+  ) {
+    return this.prisma.service.findFirst({
+      where: {
+        id: serviceId,
+        projectId,
       },
       select: {
         id: true,

@@ -2,7 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-
+import { AiAnalysisRepository } from '../src/modules/ai/ai-analysis.repository.js';
 import { AppModule } from '../src/app.module.js';
 import { PrismaService } from '../src/infrastructure/database/prisma.service.js';
 
@@ -136,6 +136,64 @@ describe('Monitoring integration', () => {
       expect(history).toHaveLength(2);
       expect(history[0]).toMatchObject(timeout);
       expect(history[1]).toMatchObject(success);
+
+      const incident = await prisma.incident.findFirstOrThrow({
+        where: {
+          serviceId: service.id,
+          resolvedAt: null,
+        },
+      });
+
+      const analysisRepository = new AiAnalysisRepository(prisma);
+
+      const report: Parameters<AiAnalysisRepository['save']>[1] = {
+        provider: 'mock',
+        context: {
+          serviceId: service.id,
+          status: 'TIMEOUT',
+          successRate: 94,
+          averageDurationMs: 1745,
+          totalChecks: 50,
+          failedChecks: 3,
+        },
+        analysis: {
+          summary: 'Service timeout',
+          recommendations: ['Investigate timeout'],
+          evidence: {
+            incidentsReviewed: 1,
+            openIncidents: 1,
+            logsReviewed: 0,
+            failedChecksInLogs: 0,
+          },
+        },
+        toolExecutions: {
+          getRecentIncidents: { status: 'not_called' },
+          getRecentLogs: { status: 'not_called' },
+        },
+        analyzedAt: new Date().toISOString(),
+      };
+
+      // Persist the initial report.
+      await analysisRepository.save(incident.id, report);
+
+      const updatedReport = {
+        ...report,
+        analysis: {
+          ...report.analysis,
+          summary: 'Updated timeout analysis',
+        },
+      };
+
+      // Save another report for the same incident.
+      await analysisRepository.save(incident.id, updatedReport);
+
+      const analyses = await prisma.incidentAnalysis.findMany({
+        where: { incidentId: incident.id },
+      });
+
+      // Verify that the existing report was updated.
+      expect(analyses).toHaveLength(1);
+      expect(analyses[0]?.report).toEqual(updatedReport);
 
       // Prevent further checks when monitoring is disabled.
       await prisma.service.update({

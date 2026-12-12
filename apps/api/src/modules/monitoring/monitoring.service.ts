@@ -1,19 +1,28 @@
-import { Injectable } from '@nestjs/common';
+
+import {
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+
 import { MonitoringRepository } from './monitoring.repository.js';
 import { HttpCheckExecutor } from './executors/http-check.executor.js';
-import { NotFoundException } from '@nestjs/common';
 import { HealthCheckStatus } from '../../infrastructure/database/generated/prisma/enums.js';
 import type { AuthenticatedUser } from '../auth/decorators/current-user.decorator.js';
 
+type ServiceHistory = NonNullable<
+  Awaited<
+    ReturnType<MonitoringRepository['findServiceHistory']>
+  >
+>;
+
 @Injectable()
 export class MonitoringService {
-  // Separate coordination from database and HTTP operations.
   constructor(
     private readonly repository: MonitoringRepository,
     private readonly executor: HttpCheckExecutor,
   ) {}
 
-  // Execute monitoring only for enabled and configured services.
+  // Execute monitoring only for enabled services.
   async runHealthCheck(serviceId: string) {
     const service =
       await this.repository.findEnabledService(serviceId);
@@ -34,7 +43,7 @@ export class MonitoringService {
     });
   }
 
-  // Calculate monitoring statistics from recent check results.
+  // Retrieve monitoring data within the user's access scope.
   async getServiceMonitoring(
     user: AuthenticatedUser,
     projectId: string,
@@ -50,6 +59,29 @@ export class MonitoringService {
       throw new NotFoundException('Service not found');
     }
 
+    return this.calculateStatistics(service);
+  }
+
+  // Retrieve monitoring data for a verified internal target.
+  async getServiceMonitoringForIncident(
+    projectId: string,
+    serviceId: string,
+  ) {
+    const service =
+      await this.repository.findServiceHistoryForIncident(
+        projectId,
+        serviceId,
+      );
+
+    if (!service) {
+      throw new NotFoundException('Service not found');
+    }
+
+    return this.calculateStatistics(service);
+  }
+
+  // Reuse the same statistics for both analysis paths.
+  private calculateStatistics(service: ServiceHistory) {
     const results = service.healthCheckResults;
     const totalChecks = results.length;
 

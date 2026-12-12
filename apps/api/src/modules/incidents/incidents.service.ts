@@ -40,5 +40,16 @@ export class IncidentsService {
       serviceId,
     );
   }
-  
+  findAnalysisTarget(incidentId: string, serviceId: string) {
+    return this.repository.findAnalysisTarget(
+      incidentId,
+      serviceId,
+    );
+  }
+  findForIncidentAnalysis(projectId: string,serviceId: string) {
+    return this.repository.findForIncidentAnalysis(
+      projectId,
+      serviceId,
+    );
+  }
 }

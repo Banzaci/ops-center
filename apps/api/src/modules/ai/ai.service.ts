@@ -1,6 +1,7 @@
 
 import {
   BadGatewayException,
+  NotFoundException,
   Inject,
   Injectable,
   Logger,
@@ -19,16 +20,19 @@ import {
   type AnalysisContext,
 } from './providers/ai.provider.js';
 
-// Distinguish unused tools, successful execution
-// and unavailable evidence.
 type ToolExecution =
   | { status: 'not_called' }
   | { status: 'completed'; records: number }
   | { status: 'unavailable' };
 
+type MonitoringData = Awaited<
+  ReturnType<MonitoringService['getServiceMonitoring']>
+>;
+
 @Injectable()
 export class AiService {
   private readonly logger = new Logger(AiService.name);
+
   constructor(
     private readonly monitoring: MonitoringService,
     private readonly incidents: IncidentsService,
@@ -37,25 +41,85 @@ export class AiService {
     private readonly provider: AiProvider,
   ) {}
 
-  // Analyze operational evidence within the user's access scope.
+  // Analyze a service requested by an authenticated user.
   async analyzeService(
     user: AuthenticatedUser,
     projectId: string,
     serviceId: string,
   ) {
-    const startedAt = Date.now();
-
-    this.logger.log(
-      `Starting AI analysis using ${this.provider.name}`,
-    );
     const monitoring = await this.monitoring.getServiceMonitoring(
       user,
       projectId,
       serviceId,
     );
 
-    const context: AnalysisContext = {
+    return this.analyzeMonitoring(monitoring, {
+      getRecentIncidents: () =>
+        this.incidents.findByService(
+          user,
+          projectId,
+          serviceId,
+        ),
+
+      getRecentLogs: () =>
+        this.logs.findByService(
+          user,
+          projectId,
+          serviceId,
+        ),
+    });
+  }
+
+  // Analyze an incident without an authenticated user.
+  async analyzeIncident(
+    incidentId: string,
+    serviceId: string,
+  ) {
+    // Verify that the incident belongs to this service.
+    const target = await this.incidents.findAnalysisTarget(
+      incidentId,
       serviceId,
+    );
+
+    if (!target) {
+      throw new NotFoundException('Incident not found');
+    }
+
+    const projectId = target.service.projectId;
+
+    const monitoring =
+      await this.monitoring.getServiceMonitoringForIncident(
+        projectId,
+        target.serviceId,
+      );
+
+    return this.analyzeMonitoring(monitoring, {
+      getRecentIncidents: () =>
+        this.incidents.findForIncidentAnalysis(
+          projectId,
+          target.serviceId,
+        ),
+
+      getRecentLogs: () =>
+        this.logs.findForIncidentAnalysis(
+          target.serviceId,
+        ),
+    });
+  }
+
+  // Share analysis logic between manual and automatic requests.
+  private async analyzeMonitoring(
+    monitoring: MonitoringData,
+    evidenceTools: AiTools,
+  ) {
+    const startedAt = Date.now();
+
+    this.logger.log(
+      `Starting AI analysis using ${this.provider.name}`,
+    );
+
+    const context: AnalysisContext = {
+      serviceId: monitoring.serviceId,
       status: monitoring.monitoringEnabled
         ? monitoring.history[0]?.status ?? 'UNKNOWN'
         : 'DISABLED',
@@ -65,29 +129,23 @@ export class AiService {
       failedChecks: monitoring.failedChecks,
     };
 
-    // Keep execution state isolated per analysis request.
     const toolExecutions: Record<
       keyof AiTools,
       ToolExecution
     > = {
-      getRecentIncidents: {
-        status: 'not_called',
-      },
-      getRecentLogs: {
-        status: 'not_called',
-      },
+      getRecentIncidents: { status: 'not_called' },
+      getRecentLogs: { status: 'not_called' },
     };
 
     const tools: AiTools = {
       getRecentIncidents: async () => {
-        this.logger.log('Executing tool: getRecentIncidents');
-        const incidents = await this.incidents.findByService(
-          user,
-          projectId,
-          serviceId,
+        this.logger.log(
+          'Executing tool: getRecentIncidents',
         );
 
-        // Record actual execution rather than trusting the AI.
+        const incidents =
+          await evidenceTools.getRecentIncidents();
+
         toolExecutions.getRecentIncidents = {
           status: 'completed',
           records: incidents.length,
@@ -97,13 +155,12 @@ export class AiService {
       },
 
       getRecentLogs: async () => {
-        this.logger.log('Executing tool: getRecentLogs');
+        this.logger.log(
+          'Executing tool: getRecentLogs',
+        );
+
         try {
-          const logs = await this.logs.findByService(
-            user,
-            projectId,
-            serviceId,
-          );
+          const logs = await evidenceTools.getRecentLogs();
 
           toolExecutions.getRecentLogs =
             logs === null
