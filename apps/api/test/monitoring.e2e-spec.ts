@@ -5,10 +5,12 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AiAnalysisRepository } from '../src/modules/ai/ai-analysis.repository.js';
 import { AppModule } from '../src/app.module.js';
 import { PrismaService } from '../src/infrastructure/database/prisma.service.js';
-
+import { NotFoundException } from '@nestjs/common';
+import { IncidentsService } from '../src/modules/incidents/incidents.service.js';
 import {
   HealthCheckStatus,
   ServiceType,
+  UserRole,
 } from '../src/infrastructure/database/generated/prisma/enums.js';
 
 import { MonitoringService } from '../src/modules/monitoring/monitoring.service.js';
@@ -172,7 +174,24 @@ describe('Monitoring integration', () => {
         },
         analyzedAt: new Date().toISOString(),
       };
+      const incidentsService = app.get(IncidentsService);
 
+      const owner = {
+        id: user.id,
+        role: UserRole.OWNER,
+      };
+
+      // An incident can exist without an AI report.
+      expect(
+        await incidentsService.findIncidentAnalysis(
+          owner,
+          project.id,
+          incident.id,
+        ),
+      ).toEqual({
+        incidentId: incident.id,
+        analysis: null,
+      });
       // Persist the initial report.
       await analysisRepository.save(incident.id, report);
 
@@ -194,6 +213,37 @@ describe('Monitoring integration', () => {
       // Verify that the existing report was updated.
       expect(analyses).toHaveLength(1);
       expect(analyses[0]?.report).toEqual(updatedReport);
+
+      // The project owner can retrieve the report.
+      const savedAnalysis =
+        await incidentsService.findIncidentAnalysis(
+          owner,
+          project.id,
+          incident.id,
+        );
+
+      expect(savedAnalysis.analysis?.report).toEqual(updatedReport);
+
+      // Another owner cannot access the report.
+      await expect(
+        incidentsService.findIncidentAnalysis(
+          {
+            id: randomUUID(),
+            role: UserRole.OWNER,
+          },
+          project.id,
+          incident.id,
+        ),
+      ).rejects.toThrow(NotFoundException);
+
+      // An incorrect project ID must be rejected.
+      await expect(
+        incidentsService.findIncidentAnalysis(
+          owner,
+          randomUUID(),
+          incident.id,
+        ),
+      ).rejects.toThrow(NotFoundException);
 
       // Prevent further checks when monitoring is disabled.
       await prisma.service.update({

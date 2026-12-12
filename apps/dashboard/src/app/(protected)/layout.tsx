@@ -5,7 +5,7 @@ import {
   SidebarProvider,
   SidebarInset,
 } from "@/components/ui/sidebar";
-
+import { connection } from "next/server";
 import { DashboardSidebar } from "@/app/(protected)/_components/dashboard-sidebar";
 import { DashboardHeader } from "@/app/(protected)/_components/dashboard-header";
 import { fetchCurrentUser } from "@/lib/server/backend";
@@ -17,6 +17,8 @@ async function ProtectedContent({
 }: {
   children: ReactNode;
 }) {
+  await connection();
+
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE)?.value;
 

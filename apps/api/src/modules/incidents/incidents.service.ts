@@ -46,6 +46,27 @@ export class IncidentsService {
       serviceId,
     );
   }
+  // Only return reports for accessible incidents.
+  async findIncidentAnalysis(
+    user: AuthenticatedUser,
+    projectId: string,
+    incidentId: string,
+  ) {
+    const incident = await this.repository.findIncidentAnalysis(
+      user,
+      projectId,
+      incidentId,
+    );
+
+    if (!incident) {
+      throw new NotFoundException('Incident not found');
+    }
+
+    return {
+      incidentId: incident.id,
+      analysis: incident.analysis,
+    };
+  }
   findForIncidentAnalysis(projectId: string,serviceId: string) {
     return this.repository.findForIncidentAnalysis(
       projectId,

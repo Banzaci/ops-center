@@ -28,4 +28,17 @@ export class IncidentsController {
   ) {
     return this.incidents.findByProject(user, projectId);
   }
+  @Get(':incidentId/analysis')
+  @Roles(UserRole.ADMIN, UserRole.OWNER, UserRole.WORKER)
+  findIncidentAnalysis(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Param('incidentId', ParseUUIDPipe) incidentId: string,
+  ) {
+    return this.incidents.findIncidentAnalysis(
+      user,
+      projectId,
+      incidentId,
+    );
+  }
 }

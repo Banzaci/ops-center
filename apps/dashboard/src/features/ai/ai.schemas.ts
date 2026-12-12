@@ -56,3 +56,13 @@ export const aiAnalysisSchema = z.object({
 
   analyzedAt: z.iso.datetime(),
 });
+
+// Validate a stored incident analysis.
+export const incidentAnalysisSchema = z.object({
+  incidentId: z.uuid(),
+  analysis: z.object({
+    incidentId: z.uuid(),
+    report: aiAnalysisSchema,
+    createdAt: z.iso.datetime(),
+  }).nullable(),
+});

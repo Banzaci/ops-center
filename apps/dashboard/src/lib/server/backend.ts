@@ -134,6 +134,16 @@ function getAllowedMethods(path: string[]): string[] {
     return ["GET"];
   }
 
+  // Allow retrieval of stored incident analyses.
+  if (
+    path.length === 5 &&
+    path[2] === "incidents" &&
+    z.uuid().safeParse(path[3]).success &&
+    path[4] === "analysis"
+  ) {
+    return ["GET"];
+  }
+
   if (path[2] !== "services") {
     return [];
   }

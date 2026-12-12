@@ -1,6 +1,14 @@
 import { api } from "@/lib/api";
-import { aiAnalysisSchema } from "./ai.schemas";
-import type { AiAnalysis } from "./ai.types";
+
+import {
+  aiAnalysisSchema,
+  incidentAnalysisSchema,
+} from "./ai.schemas";
+
+import type {
+  AiAnalysis,
+  IncidentAnalysis,
+} from "./ai.types";
 
 // Request and validate operational AI analysis.
 export async function analyzeService(
@@ -13,4 +21,16 @@ export async function analyzeService(
   );
 
   return aiAnalysisSchema.parse(response);
+}
+
+// Retrieve a previously stored incident analysis.
+export async function getIncidentAnalysis(
+  projectId: string,
+  incidentId: string,
+): Promise<IncidentAnalysis> {
+  const response = await api.get<unknown>(
+    `/projects/${projectId}/incidents/${incidentId}/analysis`,
+  );
+
+  return incidentAnalysisSchema.parse(response);
 }

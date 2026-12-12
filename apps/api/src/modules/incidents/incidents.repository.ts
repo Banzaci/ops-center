@@ -93,7 +93,26 @@ export class IncidentsRepository {
       take: 20,
     });
   }
-
+  // Retrieve an analysis within the user's project scope.
+  findIncidentAnalysis(
+    user: AuthenticatedUser,
+    projectId: string,
+    incidentId: string,
+  ) {
+    return this.prisma.incident.findFirst({
+      where: {
+        id: incidentId,
+        service: {
+          projectId,
+          project: projectReadScope(user),
+        },
+      },
+      select: {
+        id: true,
+        analysis: true,
+      },
+    });
+  }
   // Retrieve recent incidents for a verified analysis target.
   findForIncidentAnalysis(projectId: string, serviceId: string) {
     return this.prisma.incident.findMany({

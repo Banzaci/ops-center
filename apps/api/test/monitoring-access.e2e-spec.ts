@@ -2,10 +2,12 @@ import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
+
 import {
   afterAll,
   beforeAll,
   describe,
+  expect,
   it,
 } from 'vitest';
 import { MonitoringRepository } from '../src/modules/monitoring/monitoring.repository.js';
@@ -259,4 +261,111 @@ describe('Monitoring access (e2e)', () => {
       .set('Authorization', `Bearer ${outsiderToken}`)
       .expect(404);
   });
+
+
+  // Verify HTTP access to stored incident analyses.
+  it('should enforce incident analysis access permissions', async () => {
+    const incident = await prisma.incident.create({
+      data: {
+        serviceId,
+        initialStatus: HealthCheckStatus.TIMEOUT,
+        lastStatus: HealthCheckStatus.TIMEOUT,
+        failureCount: 1,
+        openedAt: new Date(),
+        lastFailureAt: new Date(),
+        resolvedAt: new Date(),
+      },
+    });
+
+    const analysisEndpoint =
+      `/v1/projects/${projectId}/incidents/${incident.id}/analysis`;
+
+    try {
+      // An incident may exist without an analysis.
+      await request(app.getHttpServer())
+        .get(analysisEndpoint)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .expect(200)
+        .expect({
+          incidentId: incident.id,
+          analysis: null,
+        });
+
+      // Store a report without calling the AI provider.
+      const report = {
+        provider: 'mock',
+        context: {
+          serviceId,
+          status: 'TIMEOUT',
+          successRate: 94,
+          averageDurationMs: 1745,
+          totalChecks: 50,
+          failedChecks: 3,
+        },
+        analysis: {
+          summary: 'Service timeout',
+          recommendations: ['Investigate timeout'],
+          evidence: {
+            incidentsReviewed: 1,
+            openIncidents: 0,
+            logsReviewed: 0,
+            failedChecksInLogs: 0,
+          },
+        },
+        toolExecutions: {
+          getRecentIncidents: { status: 'not_called' },
+          getRecentLogs: { status: 'not_called' },
+        },
+        analyzedAt: new Date().toISOString(),
+      };
+
+      await prisma.incidentAnalysis.create({
+        data: {
+          incidentId: incident.id,
+          report,
+        },
+      });
+
+      // Reject unauthenticated requests.
+      await request(app.getHttpServer())
+        .get(analysisEndpoint)
+        .expect(401);
+
+      // Allow authorized users.
+      for (const token of [
+        ownerToken,
+        workerToken,
+        adminToken,
+      ]) {
+        await request(app.getHttpServer())
+          .get(analysisEndpoint)
+          .set('Authorization', `Bearer ${token}`)
+          .expect(200)
+          .expect(({ body }) => {
+            expect(body.incidentId).toBe(incident.id);
+            expect(body.analysis.report).toEqual(report);
+          });
+      }
+
+      // Reject unauthorized users.
+      await request(app.getHttpServer())
+        .get(analysisEndpoint)
+        .set('Authorization', `Bearer ${outsiderToken}`)
+        .expect(404);
+
+      // Reject mismatched project identifiers.
+      await request(app.getHttpServer())
+        .get(
+          `/v1/projects/${randomUUID()}/incidents/${incident.id}/analysis`,
+        )
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .expect(404);
+    } finally {
+      // Remove only the incident created by this test.
+      await prisma.incident.delete({
+        where: { id: incident.id },
+      });
+    }
+  });
+
 });
