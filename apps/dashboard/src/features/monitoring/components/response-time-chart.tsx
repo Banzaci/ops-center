@@ -32,7 +32,7 @@ export function ResponseTimeChart({ history }: Props) {
   }));
 
   return (
-    <div className="rounded-xl border bg-card p-4">
+    <div className="bg-card">
       <h4 className="mb-4 text-sm font-semibold">
         Check duration
       </h4>

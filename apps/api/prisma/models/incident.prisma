@@ -12,6 +12,7 @@ model Incident {
   resolvedAt      DateTime?         @db.Timestamptz(3)
 
   analysis IncidentAnalysis?
+  recoveryAction RecoveryAction?
 
   @@index([serviceId, resolvedAt])
   @@index([openedAt(sort: Desc)])

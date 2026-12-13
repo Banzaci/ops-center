@@ -40,10 +40,21 @@ describe('AiAnalysisRepository', () => {
     analyzedAt: '2026-12-12T11:22:25.959Z',
   };
 
-  const prisma = {
+  const tx = {
     incidentAnalysis: {
       upsert: vi.fn(),
     },
+    incident: {
+      findUniqueOrThrow: vi.fn(),
+    },
+    recoveryAction: {
+      createMany: vi.fn(),
+    },
+  };
+
+  const prisma = {
+    ...tx,
+    $transaction: vi.fn(),
   };
 
   let repository: AiAnalysisRepository;
@@ -54,6 +65,14 @@ describe('AiAnalysisRepository', () => {
     repository = new AiAnalysisRepository(
       prisma as unknown as PrismaService,
     );
+
+    prisma.$transaction.mockImplementation(
+      (callback) => callback(tx),
+    );
+
+    tx.incident.findUniqueOrThrow.mockResolvedValue({
+      resolvedAt: null,
+    });
   });
 
   // Save the report using the incident as its unique key.
@@ -102,5 +121,28 @@ describe('AiAnalysisRepository', () => {
     await expect(
       repository.save(incidentId, report),
     ).rejects.toThrow('Database unavailable');
+  });
+
+  it('should create a recovery proposal for an open incident', async () => {
+    await repository.save(incidentId, report);
+
+    expect(tx.recoveryAction.createMany).toHaveBeenCalledWith({
+      data: {
+        incidentId,
+        type: 'RECHECK_SERVICE',
+        reason: 'Verify the current health of the service.',
+      },
+      skipDuplicates: true,
+    });
+  });
+
+  it('should not propose recovery for a resolved incident', async () => {
+    tx.incident.findUniqueOrThrow.mockResolvedValue({
+      resolvedAt: new Date(),
+    });
+
+    await repository.save(incidentId, report);
+
+    expect(tx.recoveryAction.createMany).not.toHaveBeenCalled();
   });
 });

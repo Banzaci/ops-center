@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
-
+import { MonitoringService } from '../src/modules/monitoring/monitoring.service.js';
 import {
   afterAll,
   beforeAll,
@@ -368,4 +368,250 @@ describe('Monitoring access (e2e)', () => {
     }
   });
 
+  async function createRecoveryFixture(resolved = false) {
+    return prisma.incident.create({
+      data: {
+        serviceId,
+        initialStatus: HealthCheckStatus.TIMEOUT,
+        lastStatus: HealthCheckStatus.TIMEOUT,
+        failureCount: 1,
+        openedAt: new Date(),
+        lastFailureAt: new Date(),
+        resolvedAt: resolved ? new Date() : null,
+        recoveryAction: {
+          create: {
+            type: 'RECHECK_SERVICE',
+            reason: 'Verify service health',
+          },
+        },
+      },
+    });
+  }
+
+  it('should enforce recovery approval permissions', async () => {
+    const incident = await createRecoveryFixture();
+
+    const endpoint =
+      `/v1/projects/${projectId}/incidents/${incident.id}/recovery`;
+
+    try {
+      await request(app.getHttpServer())
+        .post(`${endpoint}/approve`)
+        .expect(401);
+
+      await request(app.getHttpServer())
+        .post(`${endpoint}/approve`)
+        .set('Authorization', `Bearer ${workerToken}`)
+        .expect(403);
+
+      await request(app.getHttpServer())
+        .post(`${endpoint}/approve`)
+        .set('Authorization', `Bearer ${outsiderToken}`)
+        .expect(404);
+
+      await request(app.getHttpServer())
+        .post(`${endpoint}/approve`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .expect(200);
+
+      const action = await prisma.recoveryAction.findUniqueOrThrow({
+        where: { incidentId: incident.id },
+      });
+
+      expect(action.status).toBe('APPROVED');
+      expect(action.decidedById).not.toBeNull();
+      expect(action.decidedAt).not.toBeNull();
+
+      // Prevent a second decision.
+      await request(app.getHttpServer())
+        .post(`${endpoint}/reject`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .expect(409);
+    } finally {
+      await prisma.incident.delete({
+        where: { id: incident.id },
+      });
+    }
+  });
+
+  it('should allow rejection of a recovery action', async () => {
+    const incident = await createRecoveryFixture();
+
+    try {
+      await request(app.getHttpServer())
+        .post(
+          `/v1/projects/${projectId}/incidents/${incident.id}/recovery/reject`,
+        )
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(200);
+
+      const action = await prisma.recoveryAction.findUniqueOrThrow({
+        where: { incidentId: incident.id },
+      });
+
+      expect(action.status).toBe('REJECTED');
+    } finally {
+      await prisma.incident.delete({
+        where: { id: incident.id },
+      });
+    }
+  });
+
+  it('should reject approval for resolved incidents', async () => {
+    const incident = await createRecoveryFixture(true);
+
+    try {
+      await request(app.getHttpServer())
+        .post(
+          `/v1/projects/${projectId}/incidents/${incident.id}/recovery/approve`,
+        )
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .expect(409);
+
+      const action = await prisma.recoveryAction.findUniqueOrThrow({
+        where: { incidentId: incident.id },
+      });
+
+      expect(action.status).toBe('PENDING');
+    } finally {
+      await prisma.incident.delete({
+        where: { id: incident.id },
+      });
+    }
+  });
+  it('should execute an approved recovery action only once', async () => {
+    const incident = await createRecoveryFixture();
+
+    const endpoint =
+      `/v1/projects/${projectId}/incidents/${incident.id}/recovery`;
+
+    const monitoring = app.get(MonitoringService);
+
+    const healthCheck = vi
+      .spyOn(monitoring, 'runHealthCheck')
+      .mockImplementation(async (id) => {
+        return prisma.healthCheckResult.create({
+          data: {
+            serviceId: id,
+            status: HealthCheckStatus.TIMEOUT,
+            statusCode: null,
+            expectedStatusCode: 200,
+            durationMs: 5000,
+            checkedAt: new Date(),
+          },
+        });
+      });
+
+    try {
+      // Reject execution before approval.
+      await request(app.getHttpServer())
+        .post(`${endpoint}/execute`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .expect(409);
+
+      // Approve the action.
+      await request(app.getHttpServer())
+        .post(`${endpoint}/approve`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .expect(200);
+
+      // Reject unauthorized execution.
+      await request(app.getHttpServer())
+        .post(`${endpoint}/execute`)
+        .set('Authorization', `Bearer ${outsiderToken}`)
+        .expect(404);
+
+      // Execute the approved action.
+      await request(app.getHttpServer())
+        .post(`${endpoint}/execute`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .expect(200);
+
+      const action = await prisma.recoveryAction.findUniqueOrThrow({
+        where: { incidentId: incident.id },
+      });
+
+      expect(action.status).toBe('SUCCEEDED');
+      expect(action.resultStatus).toBe('TIMEOUT');
+      expect(action.finishedAt).not.toBeNull();
+
+      // Prevent duplicate execution.
+      await request(app.getHttpServer())
+        .post(`${endpoint}/execute`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .expect(409);
+
+      expect(healthCheck).toHaveBeenCalledTimes(1);
+    } finally {
+      healthCheck.mockRestore();
+
+      await prisma.incident.delete({
+        where: { id: incident.id },
+      });
+    }
+  });
+  it('should enforce recovery action read permissions', async () => {
+    const incident = await createRecoveryFixture();
+
+    const endpoint =
+      `/v1/projects/${projectId}/incidents/${incident.id}/recovery`;
+
+    try {
+      await request(app.getHttpServer())
+        .get(endpoint)
+        .expect(401);
+
+      for (const { token, canManage } of [
+        { token: ownerToken, canManage: true },
+        { token: workerToken, canManage: false },
+        { token: adminToken, canManage: true },
+      ]) {
+        await request(app.getHttpServer())
+          .get(endpoint)
+          .set('Authorization', `Bearer ${token}`)
+          .expect(200)
+          .expect(({ body }) => {
+            expect(body.incidentId).toBe(incident.id);
+            expect(body.canManage).toBe(canManage);
+
+            expect(body.recoveryAction).toMatchObject({
+              incidentId: incident.id,
+              type: 'RECHECK_SERVICE',
+              status: 'PENDING',
+            });
+          });
+      }
+
+      await request(app.getHttpServer())
+        .get(endpoint)
+        .set('Authorization', `Bearer ${outsiderToken}`)
+        .expect(404);
+
+      await request(app.getHttpServer())
+        .get(
+          `/v1/projects/${randomUUID()}/incidents/${incident.id}/recovery`,
+        )
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .expect(404);
+
+      // An incident may exist without a recovery action.
+      await prisma.recoveryAction.delete({
+        where: { incidentId: incident.id },
+      });
+
+      await request(app.getHttpServer())
+        .get(endpoint)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .expect(200)
+        .expect({
+          incidentId: incident.id,
+          recoveryAction: null,
+          canManage: true,
+        });
+    } finally {
+      await prisma.incident.delete({
+        where: { id: incident.id },
+      });
+    }
+  });
 });

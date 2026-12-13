@@ -1,0 +1,30 @@
+enum RecoveryActionType {
+  RECHECK_SERVICE
+}
+
+enum RecoveryActionStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  EXECUTING
+  SUCCEEDED
+  FAILED
+}
+
+model RecoveryAction {
+  incidentId    String               @id @db.Uuid
+  type          RecoveryActionType
+  status        RecoveryActionStatus @default(PENDING)
+  reason        String
+  createdAt     DateTime             @default(now())
+  decidedAt     DateTime?
+  decidedById   String?              @db.Uuid
+  finishedAt    DateTime?
+  failureReason String?
+
+  resultStatus HealthCheckStatus?
+  
+  incident Incident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+
+  @@map("recovery_actions")
+}

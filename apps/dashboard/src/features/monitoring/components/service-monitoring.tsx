@@ -42,7 +42,7 @@ export function ServiceMonitoring({
 
   const metrics = [
     {
-      label: "Success rate",
+      label: "Success rates",
       value: data.successRate === null
         ? "—"
         : `${data.successRate}%`,
@@ -77,7 +77,7 @@ export function ServiceMonitoring({
         </span>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3">
         {metrics.map(({ label, value, icon: Icon }) => (
           <div
             key={label}
@@ -101,9 +101,6 @@ export function ServiceMonitoring({
       </p>
 
       <div className="rounded-xl border bg-card p-4">
-        <h4 className="mb-3 text-sm font-semibold">
-          Recent checks
-        </h4>
         <ResponseTimeChart history={data.history} />
         {data.history.length === 0 && (
           <p className="text-sm text-muted-foreground">

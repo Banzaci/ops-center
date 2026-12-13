@@ -143,7 +143,25 @@ function getAllowedMethods(path: string[]): string[] {
   ) {
     return ["GET"];
   }
+  // Allow explicitly supported recovery endpoints.
+  if (
+    path[2] === "incidents" &&
+    z.uuid().safeParse(path[3]).success &&
+    path[4] === "recovery"
+  ) {
+    if (path.length === 5) {
+      return ["GET"];
+    }
 
+    if (
+      path.length === 6 &&
+      ["approve", "reject", "execute"].includes(path[5])
+    ) {
+      return ["POST"];
+    }
+
+    return [];
+  }
   if (path[2] !== "services") {
     return [];
   }

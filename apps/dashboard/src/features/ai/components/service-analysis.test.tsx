@@ -54,6 +54,16 @@ const analysis: AiAnalysis = {
     },
   },
   analyzedAt: "2026-12-07T05:00:00.000Z",
+  toolExecutions: {
+    getRecentIncidents: {
+      status: "completed",
+      records: 3,
+    },
+    getRecentLogs: {
+      status: "completed",
+      records: 50,
+    },
+  },
 };
 
 // Isolate React Query state between component tests.
@@ -158,13 +168,19 @@ describe("ServiceAnalysis", () => {
 
     expect(screen.getByText("3")).toBeTruthy();
     expect(screen.getByText("1")).toBeTruthy();
-    expect(screen.getByText("50")).toBeTruthy();
+    expect(screen.getAllByText("50").length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText("2")).toBeTruthy();
   });
 
   it("handles unavailable log evidence", async () => {
     vi.mocked(analyzeService).mockResolvedValueOnce({
       ...analysis,
+      toolExecutions: {
+        ...analysis.toolExecutions,
+        getRecentLogs: {
+          status: "unavailable",
+        },
+      },
       analysis: {
         ...analysis.analysis,
         evidence: {

@@ -1,6 +1,7 @@
 import { AlertCircle, CheckCircle2 } from "lucide-react";
 import { IncidentAnalysis } from "@/features/ai/components/incident-analysis";
 import type { useIncidents } from "../incidents.hooks";
+import { RecoveryAction } from "@/features/recovery/components/recovery-action";
 
 type Incident = NonNullable<
   ReturnType<typeof useIncidents>["data"]
@@ -57,6 +58,11 @@ export function IncidentCard({ projectId, incident }: Props) {
       <IncidentAnalysis
         projectId={projectId}
         incidentId={incident.id}
+      />
+      <RecoveryAction
+        projectId={projectId}
+        incidentId={incident.id}
+        resolved={resolved}
       />
     </article>
   );
