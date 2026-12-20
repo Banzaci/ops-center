@@ -4,7 +4,7 @@ export const registerSchema = z.strictObject({
   email: z.string().trim().toLowerCase().max(254).pipe(
     z.email(),
   ),
-  password: z.string().min(process.env.NODE_ENV === 'development' ? 1 : 15).max(128),
+  password: z.string().min(process.env.NODE_ENV === 'development' ? 1 : 4).max(128),
 });
 
 export const loginSchema = z.strictObject({
