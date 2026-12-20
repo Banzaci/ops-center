@@ -15,6 +15,7 @@ import type { EnvironmentVariables } from './config/env.validation.js';
 import { IncidentsModule } from './modules/incidents/incidents.module.js';
 import { LogsModule } from './modules/logs/logs.module.js';
 import { AiModule } from './modules/ai/ai.module.js';
+import { OutboxModule } from './modules/outbox/outbox.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -32,6 +33,8 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
         connection: {
           host: config.getOrThrow('REDIS_HOST', { infer: true }),
           port: config.getOrThrow('REDIS_PORT', { infer: true }),
+          password: config.getOrThrow('REDIS_PASSWORD', { infer: true }),
+          db: config.getOrThrow('REDIS_DB', { infer: true }),
         },
       }),
     }),
@@ -52,6 +55,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     IncidentsModule,
     LogsModule,
     AiModule,
+    OutboxModule,
   ],
   controllers: [AppController],
   providers: [AppService],

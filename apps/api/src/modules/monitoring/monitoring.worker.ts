@@ -1,15 +1,11 @@
+
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Job, UnrecoverableError } from 'bullmq';
 import { z } from 'zod';
 import { Logger } from '@nestjs/common';
-import { MonitoringService } from './monitoring.service.js';
-import { InjectQueue } from '@nestjs/bullmq';
-import type { Queue } from 'bullmq';
 
-import {
-  AI_ANALYSIS_QUEUE,
-  AI_ANALYSIS_JOB,
-} from '../ai/ai-analysis.constants.js';
+import { MonitoringService } from './monitoring.service.js';
+
 import {
   MONITORING_QUEUE,
   HEALTH_CHECK_JOB,
@@ -24,14 +20,10 @@ const healthCheckJobSchema = z.strictObject({
   autorun: false,
 })
 export class MonitoringWorker extends WorkerHost {
-  // Delegate health checks to the monitoring service.
-  private readonly logger = new Logger(MonitoringWorker.name)
-  
+  private readonly logger = new Logger(MonitoringWorker.name);
+
   constructor(
     private readonly monitoring: MonitoringService,
-
-    @InjectQueue(AI_ANALYSIS_QUEUE)
-    private readonly aiQueue: Queue,
   ) {
     super();
   }
@@ -69,34 +61,17 @@ export class MonitoringWorker extends WorkerHost {
     } else {
       this.logger.warn(entry);
     }
-    if ('openedIncidentId' in check && typeof check.openedIncidentId === 'string') {
+
+    // Log new incidents. Publishing is handled by the Outbox.
+    if (
+      'openedIncidentId' in check &&
+      typeof check.openedIncidentId === 'string'
+    ) {
       this.logger.warn({
         event: 'incident_opened',
         incidentId: check.openedIncidentId,
         serviceId: check.serviceId,
       });
-      try {
-        await this.aiQueue.add(
-          AI_ANALYSIS_JOB,
-          {
-            incidentId: check.openedIncidentId,
-            serviceId: check.serviceId,
-          },
-          {
-            jobId: check.openedIncidentId,
-          },
-        );
-
-        this.logger.log({
-          event: 'ai_analysis_queued',
-          incidentId: check.openedIncidentId,
-        });
-      } catch {
-        this.logger.error({
-          event: 'ai_analysis_enqueue_failed',
-          incidentId: check.openedIncidentId,
-        });
-      }
     }
   }
 }

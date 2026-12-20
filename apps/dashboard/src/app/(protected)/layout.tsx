@@ -22,7 +22,7 @@ async function ProtectedContent({
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE)?.value;
 
-  const response = await fetchCurrentUser(token);
+  const response = await fetchCurrentUser(token); // TODO ASK förklara hur denna fungera samt i backend, är denna säker?
 
   if (response.status === 401) {
     redirect("/login");

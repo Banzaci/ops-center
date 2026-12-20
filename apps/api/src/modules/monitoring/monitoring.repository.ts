@@ -114,6 +114,16 @@ export class MonitoringRepository {
             lastFailureAt: input.checkedAt,
           },
         });
+        // Persist the event atomically with the new incident.
+        await tx.outboxEvent.create({
+          data: {
+            type: 'INCIDENT_OPENED',
+            payload: {
+              incidentId: openedIncident.id,
+              serviceId: input.serviceId,
+            },
+          },
+        });
         return {
           ...result,
           openedIncidentId: openedIncident.id,

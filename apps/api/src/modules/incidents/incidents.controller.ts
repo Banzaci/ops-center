@@ -24,7 +24,8 @@ export class IncidentsController {
     private readonly recovery: RecoveryExecutionService,
   ) {}
 
-  // Return incident history for the requested project.
+  // Return incident history for the requested project
+  // TODO ASK förkara alla dessa
   @Get()
   findByProject(
     @CurrentUser() user: AuthenticatedUser,

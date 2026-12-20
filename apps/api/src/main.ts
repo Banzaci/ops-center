@@ -5,7 +5,7 @@ import { EnvironmentVariables } from './config/env.validation.js';
 import { configureApp } from './config/app.config.js';
 import { ConsoleLogger } from '@nestjs/common';
 
-async function bootstrap() {
+async function bootstrap() {// TODO ASK, hur hittar projectet routers i modules? Alltså tex login och vart kommer prefix api från? Vad såätts det
   const app = await NestFactory.create(AppModule, {
     instrument: ObserveInstrument,
     logger: new ConsoleLogger({
@@ -18,7 +18,6 @@ async function bootstrap() {
   // Read the already validated and converted port.
   const port = config.getOrThrow('PORT', { infer: true });
   // Enable graceful shutdown to release database connections.
-  app.enableShutdownHooks();
   app.enableShutdownHooks();
   
   await app.listen(port);

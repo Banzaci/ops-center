@@ -9,6 +9,7 @@ import {
   describe,
   expect,
   it,
+  vi,
 } from 'vitest';
 import { MonitoringRepository } from '../src/modules/monitoring/monitoring.repository.js';
 import { AppModule } from '../src/app.module.js';
@@ -128,6 +129,15 @@ describe('Monitoring access (e2e)', () => {
   afterAll(async () => {
     try {
       if (prisma) {
+        await prisma.outboxEvent.deleteMany({
+          where: {
+            payload: {
+              path: ['serviceId'],
+              equals: serviceId,
+            },
+          },
+        });
+
         await prisma.service.deleteMany({
           where: { id: serviceId },
         });
@@ -232,6 +242,26 @@ describe('Monitoring access (e2e)', () => {
     expect(incidents[0].failureCount).toBe(2);
     expect(incidents[0].resolvedAt).toBeNull();
 
+    // Repeated failures must produce only one unpublished event.
+    const events = await prisma.outboxEvent.findMany({
+      where: {
+        payload: {
+          path: ['serviceId'],
+          equals: serviceId,
+        },
+      },
+    });
+
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      type: 'INCIDENT_OPENED',
+      publishedAt: null,
+      payload: {
+        incidentId: incidents[0].id,
+        serviceId,
+      },
+    });
+
     await repository.createResult({
       ...result,
       status: HealthCheckStatus.SUCCESS,
@@ -253,6 +283,79 @@ describe('Monitoring access (e2e)', () => {
       .get(`/v1/projects/${projectId}/incidents`)
       .set('Authorization', `Bearer ${ownerToken}`)
       .expect(200);
+  });
+  it('should roll back the incident when outbox persistence fails', async () => {
+    const repository = app.get(MonitoringRepository);
+    const rollbackServiceId = randomUUID();
+
+    const constraint = `outbox_test_${rollbackServiceId.replaceAll('-', '')}`;
+
+    await prisma.service.create({
+      data: {
+        id: rollbackServiceId,
+        projectId,
+        name: 'Outbox rollback test',
+        type: ServiceType.HTTP,
+        monitoringEnabled: true,
+        healthCheckUrl: 'https://example.com',
+      },
+    });
+
+    try {
+      // Force outbox persistence to fail for this test service.
+      await prisma.$executeRawUnsafe(`
+        ALTER TABLE outbox_events
+        ADD CONSTRAINT "${constraint}"
+        CHECK (
+          payload ->> 'serviceId'
+          IS DISTINCT FROM '${rollbackServiceId}'
+        ) NOT VALID
+      `);
+
+      await expect(
+        repository.createResult({
+          serviceId: rollbackServiceId,
+          status: HealthCheckStatus.TIMEOUT,
+          statusCode: null,
+          expectedStatusCode: 200,
+          durationMs: 5000,
+          checkedAt: new Date(),
+        }),
+      ).rejects.toThrow();
+
+      // The entire transaction must be rolled back.
+      expect(
+        await prisma.incident.count({
+          where: { serviceId: rollbackServiceId },
+        }),
+      ).toBe(0);
+
+      expect(
+        await prisma.healthCheckResult.count({
+          where: { serviceId: rollbackServiceId },
+        }),
+      ).toBe(0);
+
+      expect(
+        await prisma.outboxEvent.count({
+          where: {
+            payload: {
+              path: ['serviceId'],
+              equals: rollbackServiceId,
+            },
+          },
+        }),
+      ).toBe(0);
+    } finally {
+      await prisma.$executeRawUnsafe(`
+        ALTER TABLE outbox_events
+        DROP CONSTRAINT IF EXISTS "${constraint}"
+      `);
+
+      await prisma.service.delete({
+        where: { id: rollbackServiceId },
+      });
+    }
   });
 
   it('should reject unauthorized incident access', async () => {

@@ -14,14 +14,18 @@ describe('Monitoring automation integration', () => {
     if (
       process.env.NODE_ENV !== 'test' ||
       process.env.REDIS_HOST !== '127.0.0.1' ||
-      process.env.REDIS_PORT !== '6380'
+      process.env.REDIS_PORT !== '6379' ||
+      process.env.REDIS_PASSWORD !== 'dhjskla765fdshj555' ||
+      process.env.REDIS_DB !== '11'
     ) {
       throw new Error('Local test Redis is required');
     }
 
     const connection = {
       host: '127.0.0.1',
-      port: 6380,
+      port: 6379,
+      password: process.env.REDIS_PASSWORD,
+      db: process.env.REDIS_DB,
     };
 
     const prefix = `ops-center-test-${randomUUID()}`;

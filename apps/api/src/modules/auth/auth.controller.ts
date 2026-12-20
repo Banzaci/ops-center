@@ -43,7 +43,7 @@ export class AuthController {
   }
 
   // Return the authenticated user's current identity.
-  @Roles('ADMIN', 'OWNER', 'WORKER')
+  @Roles('ADMIN', 'OWNER', 'WORKER')//TOD ASK vart sättes kollen att användaren måste vara inloggad?
   @Get('me')
   me(@Req() request: {
     user: { id: string; role: UserRole };

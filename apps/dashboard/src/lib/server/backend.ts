@@ -13,6 +13,7 @@ export async function fetchCurrentUser(token?: string) {
   }
 
   const baseUrl = process.env.API_URL;
+  console.log("fetchCurrentUser", baseUrl)
 
   if (!baseUrl) {
     return Response.json(
@@ -111,7 +112,6 @@ export async function forwardAuth(
   }
 }
 
-// Define explicitly permitted backend endpoints.
 // Define explicitly permitted backend endpoints.
 function getAllowedMethods(path: string[]): string[] {
   if (path[0] !== "projects") {

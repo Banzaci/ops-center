@@ -1,52 +1,151 @@
+
 # Roadmap: AI Operations Center
 
-Uppdaterad: 2026-12-02. Ordningen är vägledande; vi bygger en funktion i taget och ändrar inga beslutade tekniska förutsättningar utan godkännande.
+Uppdaterad: 2026-12-13.
 
 ## Nuvarande läge
 
-- Grundläggande API: konfiguration med Zod, URI-versionering och Health Check har byggts och tester har rapporterats passera.
-- PostgreSQL 16 i Docker och Prisma 7: installation, anslutning, första Project-migrering och generering av klient har rapporterats fungera.
-- PrismaModule/PrismaService med lifecycle hooks: tester har rapporterats passera efter korrigering av miljövalideringens testdata.
-- ProjectsRepository.findAll() och dess unit tests är senaste föreslagna kodsteget. Resultatet har ännu inte rapporterats. Verifiera innan nästa implementation.
-- Separata E2E-filer per feature är beslutad standard. Kontrollera att tidigare health-test har flyttats till sin egen fil; detta är inte verifierat.
+Demonstrationsversionen är färdig och praktiskt verifierad.
+
+Systemet kan automatiskt övervaka tjänster, upptäcka incidenter,
+analysera problem med AI och utföra godkända kontrollåtgärder.
+
+Backend och frontend har passerat fullständig verifiering
+med `npm run verify`.
+
+Projektet är ännu inte produktionsfärdigt.
 
 ## Utvecklingsfaser
 
 | Fas | Leverans | Praktiskt lärande | Status |
 | --- | --- | --- | --- |
-| 01. Backend Foundation | Konfiguration, versionering, health, databas, Prisma | DI, SRP, pooling, migreringar, tester | Grund etablerad |
-| 02. Projects & Services | Läsning och CRUD för projekt och tjänster, DTO:er, separat testdatabas | Repository Pattern, TDD, transaktioner, indexering, paginering | Pågående |
-| 03. Authentication & Authorization | Identitet, roller, åtkomstkontroll | Guards, autentisering, authorization, säkra API:er | Planerad |
-| 04. Monitoring Engine | Kontroller av registrerade tjänster med begränsad parallellism | Event Loop, async/await, Adapter Pattern, timeout, Circuit Breaker | Planerad |
-| 05. Background Workers | Redis och BullMQ, schemalagda kontroller | Caching, köer, retry/backoff, race conditions, idempotency | Planerad |
-| 06. Incident Management | Incidentlivscykel, deduplicering, domänhändelser | Event-driven architecture, transaktioner, Outbox Pattern | Planerad |
-| 07. Observability | Metrics, loggar och traces | Prometheus, Grafana, Loki, OpenTelemetry | Planerad |
-| 08. Dashboard | Projekt, tjänster, systemstatus, incidenter och realtid | Next.js, React, WebSockets, RTL, Vitest, Playwright | Planerad |
-| 09. AI Agent | Separat läsande agent med incidentanalys | FastAPI, Tool Calling, RAG, Pytest, AI-utvärdering | Planerad |
-| 10. Controlled Recovery | Godkänd återställning med spårbarhet | Human-in-the-loop, rollback, audit logs | Planerad |
-| 11. Production & DevOps | Deployment, skalning, verifierad återställning | Docker, GitHub Actions, CI/CD, horizontal scaling | Planerad |
+| 01. Backend Foundation | Konfiguration, versionering, databas, Prisma | DI, SRP, migreringar, validering | Klar |
+| 02. Projects & Services | CRUD, repositories, DTO:er, testdatabas | Repository Pattern, databasdesign | Klar |
+| 03. Authentication & Authorization | JWT, roller, projektbehörigheter, Guards | Authentication, RBAC, Default Deny | Klar |
+| 04. Monitoring Engine | HTTP-kontroller, timeout, historik, parallellism | Event Loop, async/await, felhantering | Klar |
+| 05. Background Workers | Redis, BullMQ, schemalagda kontroller | Job queues, concurrency, idempotency | Klar för demo |
+| 06. Incident Management | Automatisk incidenthantering och stängning | Transaktioner, race conditions, deduplicering | Klar för demo |
+| 07. Observability | Loki, strukturerade loggar, trace IDs | Logging, felsökning, observability | Delvis klar |
+| 08. Dashboard | Projekt, tjänster, statistik, incidenter och AI-rapporter | Next.js, BFF, React Query, komponenttester | Klar för demo |
+| 09. AI Agent | Provider-arkitektur, Tool Calling, automatisk incidentanalys | LLM, agents, structured output, evidence | Klar för demo |
+| 10. Controlled Recovery | Godkännande, avvisning och exekvering av hälsokontroll | Human-in-the-loop, state machines, authorization | Klar för demo |
+| 11. Production & DevOps | Deployment, CI/CD, skalning och produktionshärdning | DevOps, SRE, Infrastructure as Code | Återstår |
 
-## Tvärgående arbete
+## Genomförda milstolpar
 
-- Inför CI med build och tester tidigt under fas 02, inte först vid produktionssättning. Lägg till migrations- och integrationsteststeg när testdatabasen är etablerad.
-- Börja med grundläggande loggning och säkerhet när de behövs; den fullständiga observability-stacken introduceras i fas 07.
-- Bygg inte en godtycklig extern URL-kontroll utan först validerade mål, timeout och tydliga åtkomstregler.
-- Testa och dokumentera varje ny funktion. Följ upp lärandemålen efter varje avslutat moment.
+- Modulär NestJS-backend.
+- PostgreSQL och Prisma.
+- Separat PostgreSQL-testdatabas.
+- Egna feature generators.
+- JWT och rollbaserad åtkomstkontroll.
+- Projektspecifik auktorisering.
+- Automatisk övervakning med Redis och BullMQ.
+- Transaktionsbaserad incidenthantering.
+- Centraliserade loggar med Loki.
+- Next.js-dashboard med BFF.
+- Explicit API-allowlisting.
+- Provider-oberoende AI-arkitektur.
+- Ollama för lokal utveckling.
+- Mock AI-provider för automatiserade tester.
+- Begränsad AI Tool Calling.
+- Automatisk incidentanalys.
+- Persistenta AI-rapporter.
+- Controlled Recovery.
+- Skydd mot dubbel exekvering.
+- Automatisk cacheinvalidering.
+- Unit-, integrations-, E2E- och komponenttester.
+- Praktiskt verifierad incidentlivscykel.
 
-## Nästa konkreta steg
+## Uppdaterade arkitekturbeslut
 
-1. Kör `npm run build`, `npm run test` och `npm run test:e2e` från `apps/api` för att verifiera senaste repository-steget.
-2. När det passerar: koppla `ProjectsService` till `ProjectsRepository.findAll()`. Skriv först ett unit test som verifierar delegering och resultat.
-3. I ett separat steg: exponera `GET /v1/projects` och lägg HTTP-E2E i `test/projects.e2e-spec.ts`.
-4. Etablera separat testdatabas innan skrivande integrationstester; därefter införs skapa projekt med validering och tester.
+- AI-agenten implementeras i NestJS och TypeScript
+  istället för en separat Python/FastAPI-tjänst.
+- Ollama används för lokal utveckling.
+- OpenAI är planerad produktionsprovider.
+- Dashboarden använder polling och React Query.
+  WebSockets är ännu inte implementerade.
+- TDD är inte längre ett obligatoriskt arbetssätt.
+  Funktionalitet implementeras först och verifieras
+  därefter med automatiserade tester.
+- Recovery-förslag är för närvarande regelbaserade.
+- Recovery utför en hälsokontroll, inte en faktisk reparation.
+- CI/CD och produktionshärdning har senarelagts
+  till nästa utvecklingsfas.
 
-Endast punkt 1 är aktuell tills resultatet är verifierat.
+## Nästa utvecklingsfas
 
-## Definition of Done för ett utvecklingssteg
+### 12. Production Reliability
 
-- Syfte, ansvarsområde och relevanta lärandemål är förklarade.
-- Nödvändiga tekniska beslut är motiverade och dokumentation kontrollerad.
-- Relevant funktionalitet är implementerad utan orelaterade ändringar.
-- Relevanta tester och build passerar enligt rapporterat lokalt resultat.
-- Lärandeloggen uppdateras med vad som faktiskt övats, kvarstående frågor och nästa steg.
-- Viktiga arkitekturbeslut dokumenteras i `adr/`.
+- Transactional Outbox Pattern.
+- Säker leverans av bakgrundsjobb.
+- Retry och exponential backoff.
+- Återhämtning efter worker-krascher.
+- Hantering av Recovery som fastnat i EXECUTING.
+- Utökade concurrency-tester.
+- Database backup och restore.
+
+### 13. Advanced AI
+
+- OpenAI-integration för produktion.
+- Förbättrad AI Tool Calling.
+- AI-genererade återställningsförslag.
+- AI-utvärdering och kvalitetssäkring.
+- Kontroll av påståenden mot faktisk evidens.
+- Tokenförbrukning och kostnadsövervakning.
+- RAG och kunskapsbas.
+
+### 14. Advanced Recovery
+
+- Omstart av tjänster.
+- Omstart av Docker-containers.
+- Deployment rollback.
+- Maskinidentiteter och begränsade behörigheter.
+- Säker exekveringsmiljö.
+- Fullständig audit log.
+- Verifiering efter återställning.
+
+### 15. Advanced Observability
+
+- Prometheus.
+- Grafana dashboards.
+- OpenTelemetry.
+- Distributed tracing.
+- Infrastrukturövervakning.
+- Alerting.
+- SLI, SLO och SLA.
+- Prestanda- och belastningstester.
+
+### 16. Infrastructure & DevOps
+
+- GitHub Actions.
+- CI/CD pipelines.
+- Automatiserad deployment.
+- Staging och production.
+- Secrets management.
+- Infrastructure as Code.
+- Load balancing.
+- Horizontal scaling.
+- Disaster recovery.
+
+## Kända begränsningar
+
+- Ingen verifierad produktionsdeployment.
+- Ingen färdig CI/CD-pipeline.
+- Ingen verifierad OpenAI-produktionsintegration.
+- Ingen verklig serverreparation eller rollback.
+- Ingen fullständig audit log.
+- Ingen Transactional Outbox.
+- Begränsad återhämtning efter worker-krascher.
+- Ingen fullständig metrics- och tracing-infrastruktur.
+- AI:n kan misstolka tomma loggresultat som otillgängliga loggar.
+
+## Definition of Done
+
+- Funktionens syfte och ansvar är tydligt definierade.
+- Tekniska beslut är motiverade.
+- Befintliga feature generators används där det är relevant.
+- Funktionaliteten är implementerad och praktiskt verifierad.
+- Relevanta automatiserade tester är implementerade.
+- Build och `npm run verify` passerar.
+- Dokumentationen är uppdaterad.
+- Kvarstående begränsningar är dokumenterade.

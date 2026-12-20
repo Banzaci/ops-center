@@ -1,0 +1,14 @@
+enum OutboxEventType {
+  INCIDENT_OPENED
+}
+
+model OutboxEvent {
+  id          String          @id @default(uuid()) @db.Uuid
+  type        OutboxEventType
+  payload     Json
+  createdAt   DateTime        @default(now())
+  publishedAt DateTime?
+
+  @@index([publishedAt, createdAt])
+  @@map("outbox_events")
+}

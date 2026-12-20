@@ -7,7 +7,9 @@ const envSchema = z.object({
   // Require a strong signing secret to protect access tokens.
   JWT_SECRET: z.string().regex(/^[a-f0-9]{64}$/i),
   REDIS_HOST: z.string().trim().min(1).default('127.0.0.1'),
-  REDIS_PORT: z.coerce.number().int().min(1).max(65535).default(6380),
+  REDIS_PORT: z.coerce.number().int().min(1).max(65535).default(6379),
+  REDIS_PASSWORD: z.string().min(1),
+  REDIS_DB: z.coerce.number().int().min(0).default(1),
     LOKI_URL: z.url({
     protocol: /^https?$/,
   }).default('http://127.0.0.1:3110'),
