@@ -41,7 +41,8 @@ export class AuthService {
     const user = await this.usersRepository.findForAuthentication(
       dto.email,
     );
-
+    console.log(dto)
+    console.log(user)
     if (!user) {
       throw new UnauthorizedException('Invalid credentials');
     }
@@ -51,11 +52,14 @@ export class AuthService {
       user.passwordHash,
     );
 
+    console.log(validPassword)
+    console.log('----------------------')
+
     if (
       !validPassword ||
       !user.isActive ||
-      user.deleted ||
-      !user.emailVerified
+      user.deleted
+      // !user.emailVerified
     ) {
       throw new UnauthorizedException('Invalid credentials');
     }
