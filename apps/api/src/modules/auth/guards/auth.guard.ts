@@ -77,8 +77,8 @@ export class AuthGuard implements CanActivate {
     if (
       !user ||
       !user.isActive ||
-      user.deleted ||
-      !user.emailVerified
+      user.deleted
+      // !user.emailVerified
     ) {
       throw new UnauthorizedException();
     }
